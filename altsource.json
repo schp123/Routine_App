@@ -17,12 +17,12 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "1.6",
-          "buildVersion": "6",
-          "date": "2026-12-24T15:23:54Z",
-          "localizedDescription": "Erste Version: Routine abhaken, Produkte per Foto anlegen, Mahlzeiten mit Ampel, Befinden, Gesicht mit KI-Auswertung, Gewicht aus Apple Health.",
-          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-6/Routine.ipa",
-          "size": 930459,
+          "version": "1.7",
+          "buildVersion": "7",
+          "date": "2026-12-24T15:58:26Z",
+          "localizedDescription": "Mahlzeiten-Ampel (Nitrosamine, Acrolein, Zucker), Befinden, Einstellungen repariert.",
+          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-7/Routine.ipa",
+          "size": 930811,
           "minOSVersion": "17.0"
         }
       ],
