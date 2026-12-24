@@ -1,0 +1,36 @@
+{
+  "name": "Routine",
+  "identifier": "de.egler.routine.source",
+  "subtitle": "NEMs, Pflege, Essen, Körper",
+  "iconURL": "https://raw.githubusercontent.com/schp123/Routine_App/main/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+  "tintColor": "#111111",
+  "nsfw": false,
+  "apps": [
+    {
+      "name": "Routine",
+      "bundleIdentifier": "de.egler.routine",
+      "developerName": "Egler",
+      "subtitle": "NEMs, Pflege, Essen, Körper",
+      "localizedDescription": "Deine tägliche Routine: NEMs und Cremes abhaken, Mahlzeiten, Befinden, Gewicht und Hautverlauf.",
+      "iconURL": "https://raw.githubusercontent.com/schp123/Routine_App/main/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+      "tintColor": "#111111",
+      "category": "lifestyle",
+      "versions": [
+        {
+          "version": "1.4",
+          "buildVersion": "4",
+          "date": "2026-12-24T14:31:03Z",
+          "localizedDescription": "Erste Version: Routine abhaken, Produkte per Foto anlegen, Mahlzeiten mit Ampel, Befinden, Gesicht mit KI-Auswertung, Gewicht aus Apple Health.",
+          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-4/Routine.ipa",
+          "size": 928918,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
