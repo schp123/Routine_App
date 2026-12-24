@@ -9,6 +9,8 @@ struct RoutineApp: App {
     init() {
         let demo = Self.args.contains("-demo")
         let schema = Schema([Item.self, Check.self, Meal.self, Shot.self, Weight.self, Review.self, Feel.self])
+        // Ordner vorab anlegen, sonst meldet die Datenbank beim ersten Start Fehler.
+        try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         do {
             container = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: demo)])
         } catch {

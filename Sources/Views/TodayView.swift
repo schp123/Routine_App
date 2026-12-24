@@ -13,9 +13,9 @@ struct TodayView: View {
     @State private var editing: Item?
     @State private var camera: CameraTarget?
     @State private var meal: MealStart?
-    @State private var feeling = false
+    @State private var feeling = ProcessInfo.processInfo.arguments.contains("-feel")
     @State private var history = false
-    @State private var settings = false
+    @State private var settings = ProcessInfo.processInfo.arguments.contains("-settings")
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4)
     private var isToday: Bool { Calendar.app.isDateInToday(day) }

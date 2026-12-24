@@ -47,7 +47,7 @@ jobs:
           shot() {
             xcrun simctl terminate "$UDID" de.egler.routine || true
             xcrun simctl launch --console-pty "$UDID" de.egler.routine "$@" > "shots/log-$NAME.txt" 2>&1 &
-            sleep 9
+            sleep 30
             xcrun simctl io "$UDID" screenshot "shots/$NAME.png"
             if ! xcrun simctl spawn "$UDID" launchctl list | grep -q de.egler.routine; then echo "CRASH bei $NAME" | tee -a shots/crashes.txt; fi
           }
@@ -56,8 +56,10 @@ jobs:
           NAME=3-gesicht shot -demo -tab face
           NAME=4-koerper shot -demo -tab body
           NAME=5-produkt shot -demo -add
-          NAME=6-leer shot -tab today
-          find ~/Library/Logs/DiagnosticReports -name "Routine*" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
+          NAME=6-befinden shot -demo -feel
+          NAME=7-einstellungen shot -demo -settings
+          NAME=8-leer shot -tab today
+          find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
           ls -la shots
 
       - name: Screenshots in Branch „screens“ ablegen
