@@ -160,7 +160,10 @@ struct SheetFrame<Content: View, Footer: View>: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            footer.padding(.horizontal, 20).padding(.vertical, 10).background(Color.white.ignoresSafeArea())
+            // Ohne Fußbereich nichts einfügen: Ein leerer Bereich mit Hintergrund würde das ganze Fenster überdecken.
+            if Footer.self != EmptyView.self {
+                footer.padding(.horizontal, 20).padding(.vertical, 10).background(Color.white.ignoresSafeArea())
+            }
         }
         .background(Color.white.ignoresSafeArea())
         .foregroundStyle(T.ink).tint(T.ink).font(T.font(15))

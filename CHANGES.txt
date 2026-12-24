@@ -1,1 +1,1 @@
-Erste Version: Routine abhaken, Produkte per Foto anlegen, Mahlzeiten mit Ampel, Befinden, Gesicht mit KI-Auswertung, Gewicht aus Apple Health.
+Mahlzeiten-Ampel (Nitrosamine, Acrolein, Zucker), Befinden, Einstellungen repariert.

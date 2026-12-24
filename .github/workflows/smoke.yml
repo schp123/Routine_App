@@ -51,14 +51,11 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/$NAME.png"
             if ! xcrun simctl spawn "$UDID" launchctl list | grep -q de.egler.routine; then echo "CRASH bei $NAME" | tee -a shots/crashes.txt; fi
           }
-          NAME=0-start shot -demo -tab today
-          NAME=1-einstellungen shot -demo -settings
-          sample Routine 3 -file shots/sample-einstellungen.txt || true
-          sleep 45
-          xcrun simctl io "$UDID" screenshot shots/2-einstellungen-spaeter.png
-          NAME=3-gesicht shot -demo -tab face
-          NAME=4-verlauf shot -demo -verlauf
-          NAME=5-mahlzeit shot -demo -tab food -meal
+          NAME=0-aufwaermen shot -demo -tab today
+          NAME=1-heute shot -demo -tab today
+          NAME=2-einstellungen shot -demo -settings
+          NAME=3-verlauf shot -demo -verlauf
+          NAME=4-befinden shot -demo -feel
           find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
           ls -la shots
 
