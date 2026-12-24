@@ -1,0 +1,73 @@
+name: Simulator-Test
+
+on:
+  push:
+    branches: [main]
+    paths: ["Sources/**", "project.yml", ".github/workflows/smoke.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: XcodeGen
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Für Simulator bauen
+        run: |
+          set -o pipefail
+          xcodebuild -project Routine.xcodeproj -scheme Routine -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build > sim-build.log 2>&1 || { grep -E "error:|note:" sim-build.log | head -40; mkdir -p shots; grep -E -B2 -A6 "error:" sim-build.log | head -200 > shots/build-errors.txt; exit 1; }
+
+      - name: Starten & Screenshots
+        if: success()
+        run: |
+          set -x
+          APP=$(find dd/Build/Products -name "Routine.app" -maxdepth 3 | head -1)
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import sys,json
+          d=json.load(sys.stdin)['devices']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
+          c.sort(key=lambda x: ('Pro' in x['name'], x['name']))
+          print(c[-1]['udid'])")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p shots
+          shot() {
+            xcrun simctl terminate "$UDID" de.egler.routine || true
+            xcrun simctl launch --console-pty "$UDID" de.egler.routine "$@" > "shots/log-$NAME.txt" 2>&1 &
+            sleep 9
+            xcrun simctl io "$UDID" screenshot "shots/$NAME.png"
+            if ! xcrun simctl spawn "$UDID" launchctl list | grep -q de.egler.routine; then echo "CRASH bei $NAME" | tee -a shots/crashes.txt; fi
+          }
+          NAME=1-heute shot -demo -tab today
+          NAME=2-essen shot -demo -tab food
+          NAME=3-gesicht shot -demo -tab face
+          NAME=4-koerper shot -demo -tab body
+          NAME=5-produkt shot -demo -add
+          NAME=6-leer shot -tab today
+          find ~/Library/Logs/DiagnosticReports -name "Routine*" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
+          ls -la shots
+
+      - name: Screenshots in Branch „screens“ ablegen
+        if: always()
+        run: |
+          cd shots || exit 0
+          git init -q
+          git checkout -q -b screens
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" screens

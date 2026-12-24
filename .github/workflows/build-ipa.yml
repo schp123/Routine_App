@@ -1,0 +1,191 @@
+name: IPA bauen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ipa
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: XcodeGen installieren
+        run: brew install xcodegen
+
+      - name: Xcode-Projekt erzeugen
+        run: xcodegen generate
+
+      - name: App bauen (unsigniert)
+        run: |
+          xcodebuild \
+            -project Routine.xcodeproj \
+            -target Routine \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT="$PWD/build" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION=1.${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: IPA packen
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/Routine.app Payload/
+          codesign --force --sign - --entitlements Routine.entitlements Payload/Routine.app
+          zip -qry Routine.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Routine-ipa
+          path: Routine.ipa
+
+      - name: Als Release veröffentlichen (direkter Download aufs iPhone)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Routine 1.${{ github.run_number }}
+          make_latest: true
+          files: Routine.ipa
+
+      - name: SideStore-Quelle aktualisieren (altsource.json)
+        env:
+          RUN: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          export SIZE=$(stat -f%z Routine.ipa)
+          python3 - <<'PY'
+          import json, os, datetime
+          run = os.environ["RUN"]; repo = os.environ["REPO"]
+          raw = f"https://raw.githubusercontent.com/{repo}/main"
+          try:
+              notes = open("CHANGES.txt", encoding="utf-8").read().strip()
+          except FileNotFoundError:
+              notes = ""
+          source = {
+            "name": "Routine",
+            "identifier": "de.egler.routine.source",
+            "subtitle": "NEMs, Pflege, Essen, Körper",
+            "iconURL": f"{raw}/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+            "tintColor": "#111111",
+            "nsfw": False,
+            "apps": [{
+              "name": "Routine",
+              "bundleIdentifier": "de.egler.routine",
+              "developerName": "Egler",
+              "subtitle": "NEMs, Pflege, Essen, Körper",
+              "localizedDescription": "Deine tägliche Routine: NEMs und Cremes abhaken, Mahlzeiten, Befinden, Gewicht und Hautverlauf.",
+              "iconURL": f"{raw}/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+              "tintColor": "#111111",
+              "category": "lifestyle",
+              "versions": [{
+                "version": f"1.{run}",
+                "buildVersion": run,
+                "date": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "localizedDescription": notes or f"Routine 1.{run}",
+                "downloadURL": f"https://github.com/{repo}/releases/download/build-{run}/Routine.ipa",
+                "size": int(os.environ["SIZE"]),
+                "minOSVersion": "17.0"
+              }],
+              "appPermissions": {"entitlements": [], "privacy": {}}
+            }],
+            "news": []
+          }
+          json.dump(source, open("altsource.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add altsource.json
+          git commit -m "SideStore-Quelle: Routine 1.${RUN} [skip ci]" || exit 0
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done
+
+  # TestFlight: läuft nur, wenn die vier Secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 und TEAM_ID gesetzt sind.
+  testflight:
+    runs-on: macos-26
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      TEAM_ID: ${{ secrets.TEAM_ID }}
+      RUN: ${{ github.run_number }}
+    steps:
+      - name: Prüfen, ob TestFlight eingerichtet ist
+        id: check
+        run: |
+          if [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ] && [ -n "$TEAM_ID" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "TestFlight-Secrets fehlen – übersprungen."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.enabled == 'true'
+
+      - name: Projekt erzeugen
+        if: steps.check.outputs.enabled == 'true'
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: API-Schlüssel ablegen
+        if: steps.check.outputs.enabled == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+
+      - name: Archiv bauen
+        if: steps.check.outputs.enabled == 'true'
+        run: |
+          xcodebuild archive \
+            -project Routine.xcodeproj \
+            -scheme Routine \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Routine.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$RUN" \
+            MARKETING_VERSION="1.$RUN" \
+            CODE_SIGNING_ALLOWED=NO
+          # Unsigniertes Archiv enthält keine Berechtigungen. Ohne diesen Schritt fehlt HealthKit nach dem Export.
+          codesign --force --sign - --entitlements Routine.entitlements \
+            "$RUNNER_TEMP/Routine.xcarchive/Products/Applications/Routine.app"
+
+      - name: Signieren und zu TestFlight hochladen
+        if: steps.check.outputs.enabled == 'true'
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Routine.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"

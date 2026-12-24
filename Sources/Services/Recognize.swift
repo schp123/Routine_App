@@ -1,0 +1,80 @@
+import UIKit
+
+struct ScannedProduct {
+    var name: String
+    var detail: String
+    var kind: Kind
+    var symbol: SymbolSpec
+}
+
+enum Recognize {
+    private struct ProductReply: Decodable {
+        var name: String?
+        var detail: String?
+        var category: String?
+        var shape: String?
+        var mark: String?
+        var cap_color: String?
+        var body_color: String?
+        var label_color: String?
+    }
+
+    static func product(_ image: UIImage) async throws -> ScannedProduct {
+        let r = try await Groq.json(ProductReply.self, system: """
+        Du liest Verpackungen von Nahrungsergänzungsmitteln und Kosmetik. Antworte nur mit JSON.
+        Erfinde nichts: Was du nicht lesen kannst, bleibt ein leerer String.
+        """, prompt: """
+        Beschreibe das Hauptprodukt auf dem Foto als JSON:
+        {
+         "name": "kurzer Name vom Etikett mit Wirkstoff und Konzentration, ohne Werbetext, höchstens 24 Zeichen",
+         "detail": "Produktart auf Deutsch, höchstens 14 Zeichen, z. B. Serum, Nachtcreme, Kapseln",
+         "category": "supplement oder care",
+         "shape": "tube | dropper | pump | jar | bottle | tub | sachet | stick",
+         "mark": "Kürzel aus 1 bis 3 Zeichen, z. B. D3, Mg, C, Re, 50",
+         "cap_color": "Farbe des Deckels als #RRGGBB",
+         "body_color": "Farbe von Tube, Glas oder Dose als #RRGGBB",
+         "label_color": "Farbe des Etiketts als #RRGGBB"
+        }
+        shape: dropper = Glasflasche mit Pipette, pump = Pumpspender, jar = flacher Cremetiegel, bottle = Kapsel- oder Tablettendose, tub = große Pulverdose, sachet = Beutel, stick = Stift.
+        """, images: [image], maxSide: 1100)
+        func hex(_ s: String?, _ fallback: String) -> String { s.flatMap { RGB(hex: $0) != nil ? $0 : nil } ?? fallback }
+        let name = String((r.name ?? "").trimmingCharacters(in: .whitespaces).prefix(40))
+        let mark = (r.mark ?? "").trimmingCharacters(in: .whitespaces)
+        return ScannedProduct(
+            name: name,
+            detail: String((r.detail ?? "").prefix(20)),
+            kind: r.category == "care" ? .care : .supplement,
+            symbol: SymbolSpec(shape: PackShape(rawValue: r.shape ?? "") ?? .bottle,
+                               mark: String((mark.isEmpty ? String(name.prefix(2)) : mark).prefix(3)),
+                               cap: hex(r.cap_color, "#111111"), body: hex(r.body_color, "#FFFFFF"), label: hex(r.label_color, "#FFFFFF")))
+    }
+
+    private struct MealReply: Decodable {
+        struct F: Decodable { var name: String; var grams: Num; var kcal: Num; var protein: Num; var carbs: Num; var fat: Num }
+        var foods: [F]
+    }
+
+    private static let mealRules = """
+    JSON-Format: {"foods":[{"name":"deutscher Name","grams":Zahl,"kcal":Zahl,"protein":Zahl,"carbs":Zahl,"fat":Zahl}]}
+    grams ist die geschätzte Menge auf dem Teller. kcal, protein, carbs und fat gelten je 100 g des zubereiteten Lebensmittels.
+    Führe Öl, Soße und Getränke mit Kalorien einzeln auf, wenn sie erkennbar sind. Ist kein Essen erkennbar: {"foods":[]}
+    """
+
+    static func meal(_ image: UIImage) async throws -> [Food] {
+        try await foods(prompt: "Welche Lebensmittel sind auf dem Foto und wie viel davon?\n" + mealRules, images: [image])
+    }
+
+    static func meal(text: String) async throws -> [Food] {
+        try await foods(prompt: "Der Nutzer hat gegessen: \"\(text)\"\nZerlege das in Lebensmittel.\n" + mealRules, images: [])
+    }
+
+    private static func foods(prompt: String, images: [UIImage]) async throws -> [Food] {
+        let r = try await Groq.json(MealReply.self, system: "Du schätzt Mahlzeiten nüchtern und realistisch. Antworte nur mit JSON.", prompt: prompt, images: images)
+        let list = r.foods.map {
+            Food(name: $0.name, grams: min(max($0.grams.v, 0), 3000).rounded(), kcal: min($0.kcal.v, 900),
+                 protein: min($0.protein.v, 100), carbs: min($0.carbs.v, 100), fat: min($0.fat.v, 100))
+        }
+        guard !list.isEmpty else { throw AppError("Darauf wurde kein Essen erkannt.") }
+        return list
+    }
+}

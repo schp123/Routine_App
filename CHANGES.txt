@@ -1,0 +1,1 @@
+Erste Version: Routine abhaken, Produkte per Foto anlegen, Mahlzeiten, Befinden, Gesicht mit KI-Auswertung, Gewicht aus Apple Health.
