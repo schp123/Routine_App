@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
         with:
@@ -112,9 +112,21 @@ jobs:
           git commit -m "SideStore-Quelle: Routine 1.${RUN} [skip ci]" || exit 0
           for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done
 
+  secrets:
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - id: check
+        env:
+          OK: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' && secrets.TEAM_ID != '' }}
+        run: echo "enabled=$OK" >> "$GITHUB_OUTPUT"
+
   # TestFlight: läuft nur, wenn die vier Secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 und TEAM_ID gesetzt sind.
   testflight:
-    runs-on: macos-26
+    needs: [build, secrets]
+    if: needs.secrets.outputs.enabled == 'true'
+    runs-on: macos-26-intel
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -122,33 +134,19 @@ jobs:
       TEAM_ID: ${{ secrets.TEAM_ID }}
       RUN: ${{ github.run_number }}
     steps:
-      - name: Prüfen, ob TestFlight eingerichtet ist
-        id: check
-        run: |
-          if [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ] && [ -n "$TEAM_ID" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "TestFlight-Secrets fehlen – übersprungen."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/checkout@v4
-        if: steps.check.outputs.enabled == 'true'
 
       - name: Projekt erzeugen
-        if: steps.check.outputs.enabled == 'true'
         run: |
           brew install xcodegen
           xcodegen generate
 
       - name: API-Schlüssel ablegen
-        if: steps.check.outputs.enabled == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
 
       - name: Archiv bauen
-        if: steps.check.outputs.enabled == 'true'
         run: |
           xcodebuild archive \
             -project Routine.xcodeproj \
@@ -165,7 +163,6 @@ jobs:
             "$RUNNER_TEMP/Routine.xcarchive/Products/Applications/Routine.app"
 
       - name: Signieren und zu TestFlight hochladen
-        if: steps.check.outputs.enabled == 'true'
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
