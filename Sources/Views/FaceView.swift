@@ -17,7 +17,11 @@ struct FaceView: View {
 
     private var shots: [Shot] { allShots.filter { $0.kindRaw == ShotKind.face.rawValue } }
     private var products: [Item] { items.filter { $0.kind == .care && $0.trackFace } }
-    private var product: Item? { products.first { $0.id == productID } ?? products.last { $0.endDate == nil } ?? products.last }
+    private var product: Item? {
+        products.first { $0.id == productID }
+            ?? products.first { $0.id == reviews.first?.itemID && $0.endDate == nil }
+            ?? products.last { $0.endDate == nil } ?? products.last
+    }
 
     private var after: Shot? { shots.first { $0.id == afterID } ?? shots.last }
     private var before: Shot? {

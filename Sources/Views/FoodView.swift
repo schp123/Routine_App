@@ -42,6 +42,9 @@ struct FoodView: View {
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
         }
         .sheet(item: $editor) { MealEditor(start: $0) }
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-meal"), let m = meals.first { editor = MealStart(title: m.title, day: m.date, meal: m) }
+        }
         .sheet(item: $feelFor) { FeelEditor(day: $0.date, preselected: $0.id) }
     }
 
