@@ -17,12 +17,12 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "1.4",
-          "buildVersion": "4",
-          "date": "2026-12-24T14:31:03Z",
+          "version": "1.5",
+          "buildVersion": "5",
+          "date": "2026-12-24T14:59:36Z",
           "localizedDescription": "Erste Version: Routine abhaken, Produkte per Foto anlegen, Mahlzeiten mit Ampel, Befinden, Gesicht mit KI-Auswertung, Gewicht aus Apple Health.",
-          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-4/Routine.ipa",
-          "size": 928918,
+          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-5/Routine.ipa",
+          "size": 928986,
           "minOSVersion": "17.0"
         }
       ],
