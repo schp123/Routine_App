@@ -25,8 +25,11 @@ enum Demo {
         for i in 1...28 where i % 13 != 0 { ctx.insert(Check(itemID: night.id, slot: .evening, day: Date().adding(days: -i))) }
         let kg = [80.1, 79.9, 80.0, 79.6, 79.5, 79.6, 79.2, 79.1, 78.9, 78.9, 78.7, 78.4]
         for (i, v) in kg.enumerated() { ctx.insert(Weight(date: Date().adding(days: (i - 11) * 7), kg: v, fat: 19.5 - Double(i) * 0.15, fromHealth: true)) }
-        let foods = [Food(name: "Hähnchenbrust", grams: 150, kcal: 165, protein: 31, carbs: 0, fat: 3.6),
-                     Food(name: "Reis, gekocht", grams: 180, kcal: 130, protein: 2.7, carbs: 28, fat: 0.3)]
+        let foods = [Food(name: "Hähnchenbrust", grams: 150, kcal: 165, protein: 31, carbs: 0, fat: 3.6, nitrosamines: false, acrolein: false, addedSugar: 0, processed: false),
+                     Food(name: "Reis, gekocht", grams: 180, kcal: 130, protein: 2.7, carbs: 28, fat: 0.3, nitrosamines: false, acrolein: false, addedSugar: 0, processed: false)]
+        ctx.insert(Meal(date: .now, title: "Frühstück", photoFile: nil, foods: [
+            Food(name: "Speck, gebraten", grams: 40, kcal: 500, protein: 30, carbs: 1, fat: 42, nitrosamines: true, acrolein: false, addedSugar: 0, processed: false),
+            Food(name: "Knuspermüsli", grams: 60, kcal: 450, protein: 8, carbs: 64, fat: 16, nitrosamines: false, acrolein: false, addedSugar: 20, processed: true)]))
         let lunch = Meal(date: .now, title: "Mittagessen", photoFile: nil, foods: foods)
         ctx.insert(lunch)
         ctx.insert(Feel(level: 4, context: .meal, states: ["Wach", "Angenehm satt"], note: "", mealID: lunch.id))

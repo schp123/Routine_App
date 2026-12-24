@@ -129,8 +129,13 @@ struct Food: Codable, Identifiable, Equatable {
     var protein: Double
     var carbs: Double
     var fat: Double
+    // Merkmale für die Ampel, nil = nicht bewertet
+    var nitrosamines: Bool?
+    var acrolein: Bool?
+    var addedSugar: Double?   // je 100 g
+    var processed: Bool?
 
-    enum CodingKeys: String, CodingKey { case name, grams, kcal, protein, carbs, fat }
+    enum CodingKeys: String, CodingKey { case name, grams, kcal, protein, carbs, fat, nitrosamines, acrolein, addedSugar, processed }
 }
 
 struct Macros: Equatable {

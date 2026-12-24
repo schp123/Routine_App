@@ -50,13 +50,18 @@ enum Recognize {
     }
 
     private struct MealReply: Decodable {
-        struct F: Decodable { var name: String; var grams: Num; var kcal: Num; var protein: Num; var carbs: Num; var fat: Num }
+        struct F: Decodable { var name: String; var grams: Num; var kcal: Num; var protein: Num; var carbs: Num; var fat: Num
+            var nitrosamines: Flag?; var acrolein: Flag?; var added_sugar: Num?; var processed: Flag? }
         var foods: [F]
     }
 
     private static let mealRules = """
-    JSON-Format: {"foods":[{"name":"deutscher Name","grams":Zahl,"kcal":Zahl,"protein":Zahl,"carbs":Zahl,"fat":Zahl}]}
+    JSON-Format: {"foods":[{"name":"deutscher Name","grams":Zahl,"kcal":Zahl,"protein":Zahl,"carbs":Zahl,"fat":Zahl,"nitrosamines":true/false,"acrolein":true/false,"added_sugar":Zahl,"processed":true/false}]}
     grams ist die geschätzte Menge auf dem Teller. kcal, protein, carbs und fat gelten je 100 g des zubereiteten Lebensmittels.
+    nitrosamines: true nur bei gepökeltem oder geräuchertem Fleisch und Fisch, z. B. Speck, Salami, Schinken, Wiener, Kassler, Räucherfisch. Frisches Fleisch: false.
+    acrolein: true nur bei stark erhitztem Fett oder deutlich verbrannten Stellen, z. B. Frittiertes, Pommes, Chips, scharf und dunkel Angebratenes. Gekocht, gedünstet, roh oder schonend gebraten: false.
+    added_sugar: zugesetzter Zucker in g je 100 g, auch Honig und Sirup. Zucker, der von Natur aus in ganzem Obst, Gemüse oder Milch steckt, zählt nicht.
+    processed: true bei hochverarbeiteten Fertigprodukten, sonst false.
     Führe Öl, Soße und Getränke mit Kalorien einzeln auf, wenn sie erkennbar sind. Ist kein Essen erkennbar: {"foods":[]}
     """
 
@@ -72,7 +77,9 @@ enum Recognize {
         let r = try await Groq.json(MealReply.self, system: "Du schätzt Mahlzeiten nüchtern und realistisch. Antworte nur mit JSON.", prompt: prompt, images: images)
         let list = r.foods.map {
             Food(name: $0.name, grams: min(max($0.grams.v, 0), 3000).rounded(), kcal: min($0.kcal.v, 900),
-                 protein: min($0.protein.v, 100), carbs: min($0.carbs.v, 100), fat: min($0.fat.v, 100))
+                 protein: min($0.protein.v, 100), carbs: min($0.carbs.v, 100), fat: min($0.fat.v, 100),
+                 nitrosamines: $0.nitrosamines?.v ?? false, acrolein: $0.acrolein?.v ?? false,
+                 addedSugar: min($0.added_sugar?.v ?? 0, 100), processed: $0.processed?.v ?? false)
         }
         guard !list.isEmpty else { throw AppError("Darauf wurde kein Essen erkannt.") }
         return list

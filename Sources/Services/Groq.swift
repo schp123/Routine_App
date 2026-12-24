@@ -29,6 +29,16 @@ struct Num: Decodable {
     }
 }
 
+/// Ja/Nein kommt mal als true, mal als Text.
+struct Flag: Decodable {
+    let v: Bool
+    init(from d: Decoder) throws {
+        let c = try d.singleValueContainer()
+        if let x = try? c.decode(Bool.self) { v = x; return }
+        v = ["true", "ja", "yes", "1"].contains(((try? c.decode(String.self)) ?? "").lowercased())
+    }
+}
+
 enum Groq {
     private static let endpoint = URL(string: "https://api.groq.com/openai/v1/chat/completions")!
 

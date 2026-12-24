@@ -66,6 +66,7 @@ struct FoodView: View {
                         Text(m.title).font(T.font(16, .medium))
                         Text(m.foods.map(\.name).joined(separator: ", ")).font(T.font(13)).foregroundStyle(T.muted).lineLimit(2)
                         Text("\(Fmt.int(x.kcal)) kcal, \(Fmt.int(x.protein)) g Eiweiß").font(T.font(13))
+                        if let r = m.foods.rating { GradeLabel(rating: r).padding(.top, 3) }
                     }
                     Spacer(minLength: 0)
                 }
@@ -136,6 +137,14 @@ struct MealEditor: View {
             if let error { ErrorNote(text: error) }
             if !foods.isEmpty {
                 MacroRow(macros: Macros(foods))
+                if let r = foods.rating {
+                    VStack(alignment: .leading, spacing: 8) {
+                        GradeLabel(rating: r)
+                        Text("Nitrosamine und Acrolein sieht man auf keinem Foto. Bewertet wird, ob sie bei dieser Zubereitung typisch sind. Stimmt etwas nicht, tippe auf das Ampelsymbol beim Lebensmittel.")
+                            .font(T.font(12)).foregroundStyle(T.muted)
+                    }
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(T.tile)
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     SectionTitle("Erkannt")
                     Text("Die Mengen sind geschätzt. Passe sie an, wenn etwas nicht stimmt.").font(T.font(13)).foregroundStyle(T.muted).padding(.bottom, 10)
@@ -166,6 +175,15 @@ struct MealEditor: View {
         VStack(spacing: 0) {
             Hairline()
             HStack(spacing: 0) {
+                Menu {
+                    Toggle("Nitrosamine möglich", isOn: flag(f.nitrosamines))
+                    Toggle("Acrolein möglich", isOn: flag(f.acrolein))
+                    Toggle("Stark verarbeitet", isOn: flag(f.processed))
+                } label: {
+                    Image(systemName: f.wrappedValue.rating?.grade.symbol ?? "circle").font(.system(size: 15))
+                        .foregroundStyle(f.wrappedValue.rating?.grade.color ?? T.muted).frame(width: 34, height: 48, alignment: .leading)
+                }
+                .accessibilityLabel("Bewertung \(f.wrappedValue.name): \(f.wrappedValue.rating?.grade.title ?? "keine")")
                 TextField("Lebensmittel", text: f.name).font(T.font(15))
                 Button { f.wrappedValue.grams = max(0, f.wrappedValue.grams - 10) } label: { Image(systemName: "minus").frame(width: 44, height: 48) }
                     .accessibilityLabel("\(f.wrappedValue.name): weniger")
@@ -177,6 +195,10 @@ struct MealEditor: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private func flag(_ b: Binding<Bool?>) -> Binding<Bool> {
+        Binding(get: { b.wrappedValue ?? false }, set: { b.wrappedValue = $0 })
     }
 
     private func load() {
