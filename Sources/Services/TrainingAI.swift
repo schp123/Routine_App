@@ -81,15 +81,17 @@ enum TrainingAI {
         shape nur aus: \(GearShape.allCases.map(\.rawValue).joined(separator: ", "))
         """, maxTokens: 4000)
         func clamp(_ n: Num, _ range: ClosedRange<Int>) -> Int { min(max(Int(min(max(n.v, 0), 100_000)), range.lowerBound), range.upperBound) }
-        let out = r.plans.prefix(5).map { p in
-            DraftPlan(name: String(p.name.prefix(40)), weekdays: Array(Set((p.weekdays ?? []).map { clamp($0, 1...7) })).sorted(), entries: p.exercises.prefix(10).map { e in
+        let out: [DraftPlan] = r.plans.prefix(5).map { p -> DraftPlan in
+            let days = Set((p.weekdays ?? []).map { clamp($0, 1...7) }).sorted()
+            let entries = p.exercises.prefix(10).map { e -> DraftPlan.Entry in
                 let low = clamp(e.low, 1...3600)
-                return .init(name: String(e.name.prefix(40)), muscle: Muscle(rawValue: e.muscle ?? "") ?? .legs, shape: GearShape(rawValue: e.shape ?? "") ?? .dumbbell,
+                return DraftPlan.Entry(name: String(e.name.prefix(40)), muscle: Muscle(rawValue: e.muscle ?? "") ?? .legs, shape: GearShape(rawValue: e.shape ?? "") ?? .dumbbell,
                              mode: ExerciseMode(rawValue: e.mode ?? "") ?? .weight, sets: clamp(e.sets, 1...8), low: low, high: max(low, clamp(e.high, 1...3600)),
                              rest: e.rest.map { clamp($0, 0...600) } ?? 120)
-            })
+            }
+            return DraftPlan(name: String(p.name.prefix(40)), weekdays: days, entries: entries)
         }.filter { !$0.entries.isEmpty }
         guard !out.isEmpty else { throw AppError("Daraus ist kein Plan entstanden. Beschreib deinen Wunsch etwas genauer.") }
-        return Array(out)
+        return out
     }
 }

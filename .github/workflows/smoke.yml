@@ -2,7 +2,7 @@ name: Simulator-Test
 
 on:
   push:
-    branches: [main]
+    branches: [main, training]
     paths: ["Sources/**", "project.yml", ".github/workflows/smoke.yml"]
   workflow_dispatch:
 
@@ -18,6 +18,8 @@ jobs:
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: XcodeGen
         run: bash tools/xcodegen.sh
@@ -28,6 +30,16 @@ jobs:
           xcodebuild -project Routine.xcodeproj -scheme Routine -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath dd CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 build > sim-build.log 2>&1 || { grep -E "error:|note:" sim-build.log | head -40; mkdir -p shots; grep -E -B2 -A6 "error:" sim-build.log | head -200 > shots/build-errors.txt; exit 1; }
+
+      # Ausgelieferte Version bauen, um das Update mit vorhandenen Daten zu prüfen.
+      - name: Vorversion bauen
+        if: github.ref_name != 'main'
+        run: |
+          git worktree add ../alt 863c2c5
+          cd ../alt && bash tools/xcodegen.sh
+          xcodebuild -project Routine.xcodeproj -scheme Routine -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 build | tail -3
 
       - name: Starten & Screenshots
         if: success()
@@ -42,8 +54,9 @@ jobs:
           print(c[-1]['udid'])")
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" "$APP"
           mkdir -p shots
+          ALT=$(find ../alt/dd/Build/Products -name "Routine.app" -maxdepth 3 2>/dev/null | head -1)
+          xcrun simctl install "$UDID" "${ALT:-$APP}"
           shot() {
             xcrun simctl terminate "$UDID" de.egler.routine || true
             xcrun simctl launch --console-pty "$UDID" de.egler.routine "$@" > "shots/log-$NAME.txt" 2>&1 &
@@ -51,7 +64,9 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/$NAME.png"
             if ! xcrun simctl spawn "$UDID" launchctl list | grep -q de.egler.routine; then echo "CRASH bei $NAME" | tee -a shots/crashes.txt; fi
           }
-          NAME=0-aufwaermen shot -demo -tab today
+          NAME=0-vor-update shot -tab today
+          xcrun simctl install "$UDID" "$APP"
+          NAME=0-nach-update shot -tab today
           NAME=1-heute shot -demo -tab today
           NAME=2-training shot -demo -tab training
           NAME=3-laeuft shot -demo -tab training -workout
@@ -65,6 +80,7 @@ jobs:
         if: always()
         run: |
           cd shots || exit 0
+          find . -name '*.ips' ! -name 'Routine*' -delete
           git init -q
           git checkout -q -b screens
           git config user.name "github-actions[bot]"
