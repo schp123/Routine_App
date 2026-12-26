@@ -120,7 +120,14 @@ jobs:
       - id: check
         env:
           OK: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' && secrets.TEAM_ID != '' }}
-        run: echo "enabled=$OK" >> "$GITHUB_OUTPUT"
+          HAS_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
+          HAS_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID != '' }}
+          HAS_KEY_P8: ${{ secrets.ASC_KEY_P8 != '' }}
+          HAS_TEAM_ID: ${{ secrets.TEAM_ID != '' }}
+        run: |
+          echo "enabled=$OK" >> "$GITHUB_OUTPUT"
+          # Nur ob ein Secret gesetzt ist, nie sein Wert.
+          echo "::notice::ASC_KEY_ID=$HAS_KEY_ID ASC_ISSUER_ID=$HAS_ISSUER_ID ASC_KEY_P8=$HAS_KEY_P8 TEAM_ID=$HAS_TEAM_ID"
 
   # TestFlight: läuft nur, wenn die vier Secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 und TEAM_ID gesetzt sind.
   testflight:
