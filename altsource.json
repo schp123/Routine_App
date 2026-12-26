@@ -17,12 +17,12 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "1.8",
-          "buildVersion": "8",
-          "date": "2026-12-26T09:16:40Z",
+          "version": "1.9",
+          "buildVersion": "9",
+          "date": "2026-12-26T09:28:17Z",
           "localizedDescription": "Erste Version über TestFlight, mit Zugriff auf Apple Health.",
-          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-8/Routine.ipa",
-          "size": 930809,
+          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-9/Routine.ipa",
+          "size": 930812,
           "minOSVersion": "17.0"
         }
       ],
