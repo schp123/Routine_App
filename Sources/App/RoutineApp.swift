@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UserNotifications
 
 @main
 struct RoutineApp: App {
@@ -8,7 +9,8 @@ struct RoutineApp: App {
 
     init() {
         let demo = Self.args.contains("-demo")
-        let schema = Schema([Item.self, Check.self, Meal.self, Shot.self, Weight.self, Review.self, Feel.self])
+        let schema = Schema([Item.self, Check.self, Meal.self, Shot.self, Weight.self, Review.self, Feel.self,
+                             Exercise.self, Plan.self, Workout.self])
         // Ordner vorab anlegen, sonst meldet die Datenbank beim ersten Start Fehler.
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         do {
@@ -18,6 +20,8 @@ struct RoutineApp: App {
         }
         let ctx = container.mainContext
         if demo { Demo.fill(ctx) } else { RoutineLogic.seedIfNeeded(ctx) }
+        UNUserNotificationCenter.current().delegate = Foreground.shared
+        if !demo || Self.args.contains("-workout") { WorkoutSession.shared.resume(ctx) }
     }
 
     var body: some Scene {
@@ -25,7 +29,15 @@ struct RoutineApp: App {
     }
 }
 
-enum Tab: String { case today, food, face, body }
+/// Zeigt Erinnerungen auch bei geöffneter App. Das Pausenende meldet dort das Training selbst.
+final class Foreground: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = Foreground()
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent n: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done(n.request.identifier == "rest" ? [] : [.banner, .sound])
+    }
+}
+
+enum Tab: String { case today, training, food, face, body }
 
 enum CameraTarget: Identifiable {
     case face(due: String?), mirror(due: String?)
@@ -43,11 +55,13 @@ struct RootView: View {
         return .today
     }()
     @State private var adding = ProcessInfo.processInfo.arguments.contains("-add")
+    @State private var workout = ProcessInfo.processInfo.arguments.contains("-workout")
 
     var body: some View {
         Group {
             switch tab {
-            case .today: TodayView(openBody: { tab = .body })
+            case .today: TodayView(openBody: { tab = .body }, openTraining: { tab = .training })
+            case .training: TrainingView(openWorkout: { workout = true })
             case .food: FoodView()
             case .face: FaceView()
             case .body: BodyView()
@@ -59,6 +73,7 @@ struct RootView: View {
         .foregroundStyle(T.ink)
         .tint(T.ink)
         .font(T.font(15))
+        .fullScreenCover(isPresented: $workout) { WorkoutView() }
         .sheet(isPresented: $adding) { ProductEditor(item: nil) }
         .onChange(of: phase, initial: true) { _, p in
             if p == .active { Task { await Health.shared.sync(ctx) } }
@@ -68,9 +83,11 @@ struct RootView: View {
 
     private var bar: some View {
         VStack(spacing: 0) {
+            WorkoutStrip { workout = true }
             Hairline()
             HStack(spacing: 0) {
                 tabButton("Heute", .today)
+                tabButton("Training", .training)
                 tabButton("Essen", .food)
                 Button { adding = true } label: {
                     Image(systemName: "plus").font(.system(size: 18, weight: .regular)).foregroundStyle(.white)
@@ -81,7 +98,7 @@ struct RootView: View {
                 tabButton("Gesicht", .face)
                 tabButton("Körper", .body)
             }
-            .padding(.horizontal, 12).padding(.vertical, 6)
+            .padding(.horizontal, 6).padding(.vertical, 6)
         }
         .background(Color.white.ignoresSafeArea())
     }

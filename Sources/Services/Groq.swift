@@ -42,8 +42,8 @@ struct Flag: Decodable {
 enum Groq {
     private static let endpoint = URL(string: "https://api.groq.com/openai/v1/chat/completions")!
 
-    static func json<R: Decodable>(_ type: R.Type, system: String, prompt: String, images: [UIImage] = [], maxSide: CGFloat = 1024) async throws -> R {
-        let raw = try await call(system: system, prompt: prompt, images: images, maxSide: maxSide, wantsJSON: true)
+    static func json<R: Decodable>(_ type: R.Type, system: String, prompt: String, images: [UIImage] = [], maxSide: CGFloat = 1024, maxTokens: Int = 1500) async throws -> R {
+        let raw = try await call(system: system, prompt: prompt, images: images, maxSide: maxSide, wantsJSON: true, maxTokens: maxTokens)
         guard let a = raw.firstIndex(of: "{"), let b = raw.lastIndex(of: "}"), a < b,
               let out = try? JSONDecoder().decode(R.self, from: Data(raw[a...b].utf8)) else {
             throw AppError("Die KI-Antwort war unvollständig. Bitte noch einmal versuchen.")
@@ -52,11 +52,11 @@ enum Groq {
     }
 
     static func text(system: String, prompt: String) async throws -> String {
-        try await call(system: system, prompt: prompt, images: [], maxSide: 0, wantsJSON: false)
+        try await call(system: system, prompt: prompt, images: [], maxSide: 0, wantsJSON: false, maxTokens: 1500)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func call(system: String, prompt: String, images: [UIImage], maxSide: CGFloat, wantsJSON: Bool) async throws -> String {
+    private static func call(system: String, prompt: String, images: [UIImage], maxSide: CGFloat, wantsJSON: Bool, maxTokens: Int) async throws -> String {
         let key = AIConfig.key
         guard !key.isEmpty else { throw AppError("Für die KI fehlt noch dein Groq-Key. Trag ihn in den Einstellungen ein.") }
 
@@ -68,7 +68,7 @@ enum Groq {
         var body: [String: Any] = [
             "model": images.isEmpty ? AIConfig.text : AIConfig.vision,
             "temperature": 0.2,
-            "max_completion_tokens": 1500,
+            "max_completion_tokens": maxTokens,
             "reasoning_effort": images.isEmpty ? "low" : "none",
             "messages": [
                 ["role": "system", "content": system],

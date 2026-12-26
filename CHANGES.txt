@@ -1,1 +1,1 @@
-Erste Version über TestFlight, mit Zugriff auf Apple Health.
+Neu: Training mit Plänen, Satz- und Pausentimer, Verlauf, Rekorden und Geräteerkennung per Foto.

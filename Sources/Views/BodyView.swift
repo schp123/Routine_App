@@ -8,6 +8,7 @@ struct BodyView: View {
     @Query(sort: \Shot.date) private var allShots: [Shot]
     @Query private var items: [Item]
     @Query private var checks: [Check]
+    @Query private var workouts: [Workout]
     @ObservedObject private var health = Health.shared
     @AppStorage("healthOn") private var healthOn = false
 
@@ -102,12 +103,13 @@ struct BodyView: View {
         let first = range.first
         let monday = Calendar.app.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
         let training = items.filter { $0.kind == .training }.map { RoutineLogic.adherence($0, from: monday, to: .now, checks: checks).done }.reduce(0, +)
+        let logged = workouts.filter { $0.end != nil && $0.start >= monday }.count
         return VStack(spacing: 14) {
             Hairline()
             HStack(alignment: .top) {
                 if let first { fact("\(Fmt.delta(last.kg - first.kg)) kg", "seit \(Fmt.short(first.date))") }
                 if let f = weights.last(where: { $0.fat != nil })?.fat { fact("\(Fmt.one(f)) %", "Körperfett") }
-                fact("\(training)", "Trainings diese Woche")
+                fact("\(max(training, logged))", "Trainings diese Woche")
             }
         }
     }

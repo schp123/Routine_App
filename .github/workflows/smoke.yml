@@ -53,9 +53,11 @@ jobs:
           }
           NAME=0-aufwaermen shot -demo -tab today
           NAME=1-heute shot -demo -tab today
-          NAME=2-einstellungen shot -demo -settings
-          NAME=3-verlauf shot -demo -verlauf
-          NAME=4-befinden shot -demo -feel
+          NAME=2-training shot -demo -tab training
+          NAME=3-laeuft shot -demo -tab training -workout
+          NAME=4-plan shot -demo -tab training -plan
+          NAME=5-uebungen shot -demo -tab training -library
+          NAME=6-leer shot -tab training
           find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
           ls -la shots
 

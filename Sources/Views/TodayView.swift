@@ -3,6 +3,7 @@ import SwiftData
 
 struct TodayView: View {
     let openBody: () -> Void
+    let openTraining: () -> Void
     @Environment(\.modelContext) private var ctx
     @Query(sort: \Item.order) private var items: [Item]
     @Query private var checks: [Check]
@@ -102,7 +103,7 @@ struct TodayView: View {
         .contextMenu {
             Button("Bearbeiten", systemImage: "pencil") { editing = d.item }
             if done { Button("Haken entfernen", systemImage: "arrow.uturn.backward") { set(d, false) } }
-            else { Button("Ohne Foto abhaken", systemImage: "checkmark") { set(d, true) } }
+            else { Button("Nur abhaken", systemImage: "checkmark") { set(d, true) } }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(d.item.name) \(d.item.detail)")
@@ -114,6 +115,7 @@ struct TodayView: View {
     private func tap(_ d: Due, done: Bool) {
         if done { set(d, false); return }
         switch d.item.kind {
+        case .training where isToday: openTraining()
         case .meal: meal = MealStart(title: d.item.name, day: day, due: d.id)
         case .facePhoto where isToday: camera = .face(due: d.id)
         case .mirrorPhoto where isToday: camera = .mirror(due: d.id)

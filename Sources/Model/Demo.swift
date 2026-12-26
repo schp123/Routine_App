@@ -41,6 +41,40 @@ enum Demo {
                              comparable: true, days: 28, done: 26, due: 28, confounders: ["Vitamin C (seit 10. Dez.)"])
         r.text = "Rötung und Unreinheiten sind sichtbar zurückgegangen. Ob das an der Nachtcreme liegt, ist offen, weil du im selben Zeitraum mit Vitamin C begonnen hast."
         ctx.insert(Review(itemID: night.id, beforeID: a.id, afterID: b.id, result: r))
+        training(ctx)
         try? ctx.save()
+    }
+
+    private static func training(_ ctx: ModelContext) {
+        func ex(_ n: String, _ pad: String = "#111111", note: String = "") -> Exercise {
+            let e = CatalogExercise.all.first { $0.name == n }!.make()
+            e.padHex = pad; e.note = note
+            ctx.insert(e)
+            return e
+        }
+        let hip = ex("Hip Thrust Maschine", "#A33B2E", note: "Lehne 3"), press = ex("Beinpresse", "#A33B2E", note: "Sitz 4"), abd = ex("Abduktoren Maschine"), plank = ex("Plank")
+        let lat = ex("Latzug"), row = ex("Rudern am Kabel"), curl = ex("Bizepscurl Kurzhantel")
+        let day = Calendar.app.component(.weekday, from: .now)
+        let a = Plan(name: "Unterkörper", weekdays: [day], order: 0, entries: [.init(exerciseID: hip.id, sets: 4), .init(exerciseID: press.id), .init(exerciseID: abd.id, low: 12, high: 15, rest: 90), .init(exerciseID: plank.id, sets: 2, low: 30, high: 60, rest: 60)])
+        ctx.insert(a)
+        ctx.insert(Plan(name: "Oberkörper", weekdays: [day % 7 + 1], order: 1, entries: [.init(exerciseID: lat.id), .init(exerciseID: row.id), .init(exerciseID: curl.id)]))
+        for i in 1...4 {
+            let kg = 90 - Double(i) * 5
+            func sets(_ k: Double, _ r: Int, _ n: Int) -> [SetLog] { (0..<n).map { _ in SetLog(kg: k, reps: r, done: true) } }
+            let w = Workout(title: "Unterkörper", planID: a.id, start: Date().adding(days: -i * 4), entries: [
+                .init(exerciseID: hip.id, name: hip.name, sets: sets(kg, 10, 4)), .init(exerciseID: press.id, name: press.name, sets: sets(kg + 40, 10, 3)),
+                .init(exerciseID: abd.id, name: abd.name, sets: sets(45, 15, 3))])
+            w.end = w.start.addingTimeInterval(3480)
+            ctx.insert(w)
+        }
+        if ProcessInfo.processInfo.arguments.contains("-workout") {
+            let w = Workout(title: "Unterkörper", planID: a.id, start: Date().addingTimeInterval(-1100), entries: [
+                .init(exerciseID: hip.id, name: hip.name, target: "4 × 8–12 Wdh.", sets: [SetLog(kind: .warmup, kg: 40, reps: 12, done: true), SetLog(kg: 90, reps: 10, done: true), SetLog(kg: 90), SetLog()]),
+                .init(exerciseID: press.id, name: press.name, target: "3 × 8–12 Wdh.", sets: [SetLog(), SetLog(), SetLog()]),
+                .init(exerciseID: plank.id, name: plank.name, target: "2 × 30–60 Sek.", sets: [SetLog(), SetLog()])])
+            ctx.insert(w)
+            UserDefaults.standard.set(Date().addingTimeInterval(400), forKey: "restEnd")
+            UserDefaults.standard.set(420, forKey: "restTotal")
+        }
     }
 }
