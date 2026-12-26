@@ -205,26 +205,19 @@ struct ExerciseLibrary: View {
         SheetFrame(title: onPick == nil ? "Übungen" : "Übung wählen") {
             Button("Gerät fotografieren oder neu anlegen") { editing = ExerciseStart(exercise: nil) }.buttonStyle(PrimaryButton())
             LineField(label: "Suchen", text: $search, hint: "Name oder Muskel")
-            if !mine.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if !mine.isEmpty {
                     SectionTitle("Deine Übungen").padding(.bottom, 6)
                     ForEach(mine) { e in
                         row(e.name, e.muscle, e.gear) { if let onPick { onPick(e); dismiss() } else { editing = ExerciseStart(exercise: e) } }
                     }
                 }
-            }
-            ForEach(Muscle.allCases) { m in
-                let list = rest.filter { $0.muscle == m }
-                if !list.isEmpty {
-                    VStack(alignment: .leading, spacing: 0) {
-                        SectionTitle(m.rawValue).padding(.bottom, 6)
+                ForEach(Muscle.allCases) { m in
+                    let list = rest.filter { $0.muscle == m }
+                    if !list.isEmpty {
+                        SectionTitle(m.rawValue).padding(.top, 22).padding(.bottom, 6)
                         ForEach(list) { c in
-                            row(c.name, c.muscle, GearSpec(shape: c.shape)) {
-                                let e = c.make()
-                                ctx.insert(e)
-                                try? ctx.save()
-                                if let onPick { onPick(e); dismiss() } else { editing = ExerciseStart(exercise: e) }
-                            }
+                            row(c.name, c.muscle, GearSpec(shape: c.shape)) { adopt(c) }
                         }
                     }
                 }
@@ -236,6 +229,13 @@ struct ExerciseLibrary: View {
                 if s.exercise == nil, let onPick { onPick(e); dismiss() }
             }
         }
+    }
+
+    private func adopt(_ c: CatalogExercise) {
+        let e = c.make()
+        ctx.insert(e)
+        try? ctx.save()
+        if let onPick { onPick(e); dismiss() } else { editing = ExerciseStart(exercise: e) }
     }
 
     private func match(_ name: String, _ m: Muscle) -> Bool {
