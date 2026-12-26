@@ -17,12 +17,12 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "1.15",
-          "buildVersion": "15",
-          "date": "2026-12-26T14:27:50Z",
-          "localizedDescription": "Erste Version über TestFlight, mit Zugriff auf Apple Health.",
-          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-15/Routine.ipa",
-          "size": 930883,
+          "version": "1.16",
+          "buildVersion": "16",
+          "date": "2026-12-26T19:50:34Z",
+          "localizedDescription": "Neu: Training mit Plänen, Satz- und Pausentimer, Verlauf, Rekorden und Geräteerkennung per Foto.",
+          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-16/Routine.ipa",
+          "size": 1371053,
           "minOSVersion": "17.0"
         }
       ],
