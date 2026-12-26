@@ -116,20 +116,21 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       enabled: ${{ steps.check.outputs.enabled }}
+      team_id: ${{ steps.check.outputs.team_id }}
     steps:
+      - uses: actions/checkout@v4
       - id: check
         env:
-          OK: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' && secrets.TEAM_ID != '' }}
-          HAS_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
-          HAS_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID != '' }}
-          HAS_KEY_P8: ${{ secrets.ASC_KEY_P8 != '' }}
-          HAS_TEAM_ID: ${{ secrets.TEAM_ID != '' }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM_ID: ${{ secrets.TEAM_ID || vars.TEAM_ID }}
         run: |
-          echo "enabled=$OK" >> "$GITHUB_OUTPUT"
-          # Nur ob ein Secret gesetzt ist, nie sein Wert.
-          echo "::notice::ASC_KEY_ID=$HAS_KEY_ID ASC_ISSUER_ID=$HAS_ISSUER_ID ASC_KEY_P8=$HAS_KEY_P8 TEAM_ID=$HAS_TEAM_ID"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" -q install "pyjwt[crypto]"
+          "$RUNNER_TEMP/venv/bin/python" tools/apple_check.py
 
-  # TestFlight: läuft nur, wenn die vier Secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 und TEAM_ID gesetzt sind.
+  # TestFlight: läuft nur, wenn der Schlüssel gesetzt und bei Apple alles angelegt ist (tools/apple_check.py).
   testflight:
     needs: [build, secrets]
     if: needs.secrets.outputs.enabled == 'true'
@@ -138,7 +139,7 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-      TEAM_ID: ${{ secrets.TEAM_ID }}
+      TEAM_ID: ${{ needs.secrets.outputs.team_id }}
       RUN: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
