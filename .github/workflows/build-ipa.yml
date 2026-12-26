@@ -3,6 +3,7 @@ name: IPA bauen
 on:
   push:
     branches: [main]
+    paths-ignore: [tools/testflight_status.py, .github/workflows/**, README.md]
   workflow_dispatch:
 
 permissions:
