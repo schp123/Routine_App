@@ -170,6 +170,7 @@ jobs:
             "$RUNNER_TEMP/Routine.xcarchive/Products/Applications/Routine.app"
 
       - name: Signieren und zu TestFlight hochladen
+        shell: bash
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
@@ -192,4 +193,7 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/export.log" || {
+              grep -iE "error|not found|invalid|missing" "$RUNNER_TEMP/export.log" | sort -u | head -8 | cut -c1-600 | sed 's/^/::error::/'
+              exit 1
+            }
