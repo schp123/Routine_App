@@ -19,7 +19,7 @@ struct RoutineApp: App {
             fatalError("Datenbank konnte nicht geöffnet werden: \(error)")
         }
         let ctx = container.mainContext
-        if demo { Demo.fill(ctx) } else { RoutineLogic.seedIfNeeded(ctx) }
+        if demo { Demo.fill(ctx) } else { RoutineLogic.removeFaceData(ctx); RoutineLogic.seedIfNeeded(ctx) }
         UNUserNotificationCenter.current().delegate = Foreground.shared
         if !demo || Self.args.contains("-workout") { WorkoutSession.shared.resume(ctx) }
     }
@@ -37,14 +37,7 @@ final class Foreground: NSObject, UNUserNotificationCenterDelegate {
     }
 }
 
-enum Tab: String { case today, training, food, face, body }
-
-enum CameraTarget: Identifiable {
-    case face(due: String?), mirror(due: String?)
-    var id: String { isFace ? "face" : "mirror" }
-    var isFace: Bool { if case .face = self { true } else { false } }
-    var due: String? { switch self { case .face(let d), .mirror(let d): d } }
-}
+enum Tab: String { case today, training, food, body }
 
 struct RootView: View {
     @Environment(\.modelContext) private var ctx
@@ -63,7 +56,6 @@ struct RootView: View {
             case .today: TodayView(openBody: { tab = .body }, openTraining: { tab = .training })
             case .training: TrainingView(openWorkout: { workout = true })
             case .food: FoodView()
-            case .face: FaceView()
             case .body: BodyView()
             }
         }
@@ -88,14 +80,13 @@ struct RootView: View {
             HStack(spacing: 0) {
                 tabButton("Heute", .today)
                 tabButton("Training", .training)
-                tabButton("Essen", .food)
                 Button { adding = true } label: {
                     Image(systemName: "plus").font(.system(size: 18, weight: .regular)).foregroundStyle(.white)
                         .frame(width: 46, height: 46).background(T.ink)
                 }
                 .accessibilityLabel("Neues Produkt")
                 .frame(maxWidth: .infinity)
-                tabButton("Gesicht", .face)
+                tabButton("Essen", .food)
                 tabButton("Körper", .body)
             }
             .padding(.horizontal, 6).padding(.vertical, 6)

@@ -57,6 +57,18 @@ enum RoutineLogic {
         return (done, total)
     }
 
+    /// Der Gesichtsbereich wurde entfernt: alte Einträge und Auswertungen dazu aufräumen.
+    static func removeFaceData(_ ctx: ModelContext) {
+        let old = ((try? ctx.fetch(FetchDescriptor<Item>())) ?? []).filter { $0.kindRaw == "facePhoto" }
+        let reviews = (try? ctx.fetch(FetchDescriptor<Review>())) ?? []
+        guard !old.isEmpty || !reviews.isEmpty else { return }
+        let ids = Set(old.map(\.id))
+        ((try? ctx.fetch(FetchDescriptor<Check>())) ?? []).filter { ids.contains($0.itemID) }.forEach { ctx.delete($0) }
+        old.forEach { ctx.delete($0) }
+        reviews.forEach { ctx.delete($0) }
+        try? ctx.save()
+    }
+
     /// Startbestand: nur Dinge, die keine Produkte sind. Produkte legt der Nutzer per Foto an.
     static func seedIfNeeded(_ ctx: ModelContext) {
         guard !UserDefaults.standard.bool(forKey: "seeded") else { return }
@@ -67,7 +79,6 @@ enum RoutineLogic {
             Item(name: "Mittagessen", detail: "Foto", kind: .meal, slots: [.day], order: 101),
             Item(name: "Training", detail: "Studio", kind: .training, slots: [.day], weekdays: [1, 3, 5], order: 102),
             Item(name: "Abendessen", detail: "Foto", kind: .meal, slots: [.evening], order: 103),
-            Item(name: "Gesichtsfoto", detail: "Wöchentlich", kind: .facePhoto, slots: [.evening], weekdays: [1], order: 104),
             Item(name: "Spiegelfoto", detail: "Wöchentlich", kind: .mirrorPhoto, slots: [.evening], weekdays: [1], order: 105)
         ]
         start.forEach { ctx.insert($0) }

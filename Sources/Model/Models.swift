@@ -14,7 +14,7 @@ enum Slot: String, CaseIterable, Identifiable, Codable {
 }
 
 enum Kind: String, CaseIterable, Identifiable, Codable {
-    case supplement, care, training, meal, facePhoto, mirrorPhoto
+    case supplement, care, training, meal, mirrorPhoto
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -22,7 +22,6 @@ enum Kind: String, CaseIterable, Identifiable, Codable {
         case .care: "Pflege"
         case .training: "Training"
         case .meal: "Mahlzeit"
-        case .facePhoto: "Gesichtsfoto"
         case .mirrorPhoto: "Spiegelfoto"
         }
     }
@@ -60,6 +59,7 @@ final class Item {
     var capHex: String = "#111111"
     var bodyHex: String = "#FFFFFF"
     var labelHex: String = "#FFFFFF"
+    /// Nicht mehr benutzt, bleibt nur, damit bestehende Datenbanken unverändert passen.
     var trackFace: Bool = false
     var startDate: Date = Date()
     var endDate: Date?
@@ -175,6 +175,7 @@ final class Meal {
     }
 }
 
+/// „face“ gibt es nur noch für Fotos aus älteren Versionen (löschbar in den Einstellungen).
 enum ShotKind: String { case face, mirror }
 
 @Model
@@ -209,6 +210,7 @@ final class Weight {
     }
 }
 
+/// Nicht mehr benutzt, bleibt nur, damit bestehende Datenbanken unverändert passen.
 @Model
 final class Review {
     var id: String = UUID().uuidString
@@ -218,11 +220,5 @@ final class Review {
     var afterID: String = ""
     var payload: Data = Data()
 
-    init(itemID: String, beforeID: String, afterID: String, result: ReviewResult) {
-        self.itemID = itemID
-        self.beforeID = beforeID
-        self.afterID = afterID
-        self.payload = (try? JSONEncoder().encode(result)) ?? Data()
-    }
-    var result: ReviewResult? { try? JSONDecoder().decode(ReviewResult.self, from: payload) }
+    init() {}
 }

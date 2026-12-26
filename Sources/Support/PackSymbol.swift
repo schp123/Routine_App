@@ -131,12 +131,8 @@ struct ActivitySymbol: View {
                     f.move(to: CGPoint(x: x + 11 * dx, y: y)); f.addLine(to: CGPoint(x: x, y: y)); f.addLine(to: CGPoint(x: x, y: y + 11 * dy))
                 }
                 c.stroke(f, with: ink, lineWidth: 2)
-                if kind == .facePhoto {
-                    c.fill(Path(ellipseIn: CGRect(x: 23, y: 31, width: 26, height: 34)), with: white)
-                } else {
-                    c.fill(Path(ellipseIn: CGRect(x: 30, y: 24, width: 12, height: 13)), with: white)
-                    c.fill(Path(roundedRect: CGRect(x: 25, y: 39, width: 22, height: 33), cornerSize: CGSize(width: 9, height: 9)), with: white)
-                }
+                c.fill(Path(ellipseIn: CGRect(x: 30, y: 24, width: 12, height: 13)), with: white)
+                c.fill(Path(roundedRect: CGRect(x: 25, y: 39, width: 22, height: 33), cornerSize: CGSize(width: 9, height: 9)), with: white)
             }
         }
         .aspectRatio(72 / 80, contentMode: .fit)

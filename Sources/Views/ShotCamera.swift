@@ -4,7 +4,7 @@ import AVFoundation
 import PhotosUI
 
 /// Kamera mit Umriss und Hinweisen, damit Vergleichsfotos gleich aufgenommen werden.
-final class CameraModel: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate, AVCaptureMetadataOutputObjectsDelegate {
+final class CameraModel: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate {
     @Published var hint = ""
     @Published var ready = false
     @Published var denied = false
@@ -13,43 +13,35 @@ final class CameraModel: NSObject, ObservableObject, AVCapturePhotoCaptureDelega
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "de.egler.routine.camera")
     private let photo = AVCapturePhotoOutput()
-    private let meta = AVCaptureMetadataOutput()
-    private var device: AVCaptureDevice?
-    private var face = true
-    private var lastFace = Date.distantPast
 
-    func start(face: Bool) {
+    func start() {
         AVCaptureDevice.requestAccess(for: .video) { ok in
             guard ok else { DispatchQueue.main.async { self.denied = true }; return }
-            self.queue.async { self.configure(face: face) }
+            self.queue.async { self.configure() }
         }
     }
 
     func stop() { queue.async { if self.session.isRunning { self.session.stopRunning() } } }
 
-    private func configure(face: Bool) {
-        self.face = face
+    private func configure() {
         session.beginConfiguration()
         session.inputs.forEach { session.removeInput($0) }
         session.sessionPreset = .photo
-        // Gesicht: Frontkamera. Spiegel: Rückkamera, das Display zeigt dann den Spiegel.
-        guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: face ? .front : .back),
+        // Rückkamera: Das Display zeigt dann den Spiegel.
+        guard let dev = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               let input = try? AVCaptureDeviceInput(device: dev), session.canAddInput(input) else {
             session.commitConfiguration()
             DispatchQueue.main.async { self.denied = true }
             return
         }
         session.addInput(input)
-        device = dev
         if session.canAddOutput(photo) { session.addOutput(photo) }
-        if session.canAddOutput(meta) { session.addOutput(meta); meta.setMetadataObjectsDelegate(self, queue: .main) }
-        if meta.availableMetadataObjectTypes.contains(.face) { meta.metadataObjectTypes = [.face] }
         if let c = photo.connection(with: .video), c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }
         session.commitConfiguration()
         session.startRunning()
         DispatchQueue.main.async {
             self.ready = true
-            self.hint = face ? "Gesicht in den Umriss bringen" : "Ganzen Körper in den Umriss bringen"
+            self.hint = "Ganzen Körper in den Umriss bringen"
         }
     }
 
@@ -70,23 +62,6 @@ final class CameraModel: NSObject, ObservableObject, AVCapturePhotoCaptureDelega
         let upright = img.scaled(maxSide: 2400)
         DispatchQueue.main.async { self.shot = upright }
     }
-
-    func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {
-        guard face else { return }
-        // Im Hochformat entspricht die Breite der Sensorkoordinaten der Höhe des Gesichts.
-        guard let f = objects.first(where: { $0.type == .face }) else {
-            if Date().timeIntervalSince(lastFace) > 1 { update("Gesicht in den Umriss bringen") }
-            return
-        }
-        lastFace = Date()
-        if let d = device, d.iso > d.activeFormat.maxISO * 0.45 { update("Zu dunkel. Geh näher ans Fenster."); return }
-        let size = f.bounds.width
-        if size < 0.32 { update("Etwas näher") }
-        else if size > 0.62 { update("Etwas weiter weg") }
-        else { update("Passt. Ruhig halten.") }
-    }
-
-    private func update(_ s: String) { if hint != s { hint = s } }
 }
 
 struct CameraPreview: UIViewRepresentable {
@@ -105,23 +80,21 @@ struct CameraPreview: UIViewRepresentable {
 }
 
 struct ShotCamera: View {
-    let target: CameraTarget
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Shot.date, order: .reverse) private var shots: [Shot]
     @StateObject private var cam = CameraModel()
-    @State private var face = true
     @State private var ghost = false
     @State private var countdown = 0
     @State private var pick: PhotosPickerItem?
     @State private var error: String?
 
-    private var previous: UIImage? { PhotoStore.load(shots.first { $0.kindRaw == (face ? ShotKind.face : .mirror).rawValue }?.file) }
+    private var previous: UIImage? { PhotoStore.load(shots.first { $0.kindRaw == ShotKind.mirror.rawValue }?.file) }
 
     var body: some View {
         VStack(spacing: 18) {
             HStack {
-                Text(face ? "Gesichtsfoto" : "Spiegelfoto").font(T.font(20, .medium))
+                Text("Spiegelfoto").font(T.font(20, .medium))
                 Spacer()
                 Button("Schließen") { dismiss() }.font(T.font(14)).underline().frame(minHeight: 44)
             }
@@ -135,7 +108,7 @@ struct ShotCamera: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(hex: "#1B1B1A").ignoresSafeArea())
         .foregroundStyle(.white).tint(.white)
-        .onAppear { face = target.isFace; cam.start(face: face) }
+        .onAppear { cam.start() }
         .onDisappear { cam.stop() }
         .onChange(of: pick) { _, p in
             guard let p else { return }
@@ -158,10 +131,9 @@ struct ShotCamera: View {
                 } else {
                     CameraPreview(session: cam.session)
                     if ghost, let p = previous {
-                        // Die Vorschau der Frontkamera ist gespiegelt, das gespeicherte Foto nicht.
-                        Image(uiImage: p).resizable().scaledToFill().scaleEffect(x: face ? -1 : 1).opacity(0.35).allowsHitTesting(false)
+                        Image(uiImage: p).resizable().scaledToFill().opacity(0.35).allowsHitTesting(false)
                     }
-                    Outline(face: face).stroke(.white, style: StrokeStyle(lineWidth: 2, dash: [6, 7])).allowsHitTesting(false)
+                    Outline().stroke(.white, style: StrokeStyle(lineWidth: 2, dash: [6, 7])).allowsHitTesting(false)
                 }
                 if countdown > 0 { Text("\(countdown)").font(T.font(96, .medium)).shadow(radius: 8) }
             }
@@ -182,23 +154,7 @@ struct ShotCamera: View {
                     .font(T.font(14)).frame(width: 96, height: 44).disabled(previous == nil).opacity(previous == nil ? 0.4 : 1)
             }
             .padding(.horizontal, 20)
-            HStack(spacing: 0) {
-                mode("Gesicht", true); mode("Spiegel", false)
-            }
-            .frame(width: 240).overlay(Rectangle().stroke(Color(hex: "#8A8A85"), lineWidth: 1))
         }
-    }
-
-    private func mode(_ title: String, _ f: Bool) -> some View {
-        Button {
-            guard face != f else { return }
-            face = f
-            cam.start(face: f)
-        } label: {
-            Text(title).font(T.font(14)).frame(maxWidth: .infinity, minHeight: 44)
-                .foregroundStyle(face == f ? T.ink : .white).background(face == f ? Color.white : .clear)
-        }
-        .accessibilityAddTraits(face == f ? .isSelected : [])
     }
 
     private func confirm(_ img: UIImage) -> some View {
@@ -225,26 +181,20 @@ struct ShotCamera: View {
     private func save(_ img: UIImage) {
         do {
             let file = try PhotoStore.save(img)
-            ctx.insert(Shot(date: .now, kind: face ? .face : .mirror, file: file))
+            ctx.insert(Shot(date: .now, kind: .mirror, file: file))
             try ctx.save()
-            RoutineLogic.completeFirst(face ? .facePhoto : .mirrorPhoto, day: .now, in: ctx)
+            RoutineLogic.completeFirst(.mirrorPhoto, day: .now, in: ctx)
             dismiss()
         } catch { self.error = error.localizedDescription }
     }
 }
 
 struct Outline: Shape {
-    let face: Bool
     func path(in r: CGRect) -> Path {
         var p = Path()
-        if face {
-            let h = r.height * 0.66, w = h * 0.7
-            p.addEllipse(in: CGRect(x: r.midX - w / 2, y: r.midY - h / 2, width: w, height: h))
-        } else {
-            let h = r.height
-            p.addEllipse(in: CGRect(x: r.midX - h * 0.055, y: r.minY + h * 0.05, width: h * 0.11, height: h * 0.14))
-            p.addRoundedRect(in: CGRect(x: r.midX - h * 0.14, y: r.minY + h * 0.21, width: h * 0.28, height: h * 0.72), cornerSize: CGSize(width: h * 0.08, height: h * 0.08))
-        }
+        let h = r.height
+        p.addEllipse(in: CGRect(x: r.midX - h * 0.055, y: r.minY + h * 0.05, width: h * 0.11, height: h * 0.14))
+        p.addRoundedRect(in: CGRect(x: r.midX - h * 0.14, y: r.minY + h * 0.21, width: h * 0.28, height: h * 0.72), cornerSize: CGSize(width: h * 0.08, height: h * 0.08))
         return p
     }
 }

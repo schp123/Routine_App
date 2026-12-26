@@ -90,7 +90,7 @@ jobs:
               "bundleIdentifier": "de.egler.routine",
               "developerName": "Egler",
               "subtitle": "NEMs, Pflege, Essen, Körper",
-              "localizedDescription": "Deine tägliche Routine: NEMs und Cremes abhaken, Mahlzeiten, Befinden, Gewicht und Hautverlauf.",
+              "localizedDescription": "Deine tägliche Routine: NEMs und Cremes abhaken, Mahlzeiten, Befinden, Training und Gewicht.",
               "iconURL": f"{raw}/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
               "tintColor": "#111111",
               "category": "lifestyle",

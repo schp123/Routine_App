@@ -1,6 +1,6 @@
 # Routine
 
-Private iPhone-App (SwiftUI, SwiftData, iOS 17+): NEMs und Cremes abhaken, Mahlzeiten per Foto, Befinden, Gewicht aus Apple Health, Gesichts- und Spiegelfotos im Vergleich.
+Private iPhone-App (SwiftUI, SwiftData, iOS 17+): NEMs und Cremes abhaken, Mahlzeiten per Foto, Befinden, Gewicht aus Apple Health, Training mit Plänen und Pausentimer, Spiegelfotos im Vergleich.
 
 - Kein Server. Fotos und Einträge bleiben auf dem iPhone, der Groq-Key liegt im Schlüsselbund.
 - Fotos liest `qwen/qwen3.8-27b`, Texte schreibt `openai/gpt-oss-120b` (beide über Groq, in den Einstellungen änderbar).

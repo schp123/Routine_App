@@ -15,11 +15,9 @@ struct ProductEditor: View {
     @State private var slots: Set<Slot> = [.morning]
     @State private var weekdays: Set<Int> = []
     @State private var symbol = SymbolSpec(shape: .tube)
-    @State private var trackFace = false
     @State private var start = Date()
     @State private var busy = false
     @State private var error: String?
-    @State private var firstPhoto: CameraTarget?
     @State private var confirmDelete = false
     @State private var loaded = false
 
@@ -56,17 +54,6 @@ struct ProductEditor: View {
                     }
                 }
             }
-            if kind == .care {
-                VStack(alignment: .leading, spacing: 12) {
-                    Hairline()
-                    Toggle(isOn: $trackFace) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Wirkung im Gesicht verfolgen").font(T.font(14, .semibold))
-                            Text("Vergleicht deine Gesichtsfotos seit dem Start").font(T.font(14)).foregroundStyle(T.muted)
-                        }
-                    }
-                }
-            }
             DatePicker("In Benutzung seit", selection: $start, in: ...Date(), displayedComponents: .date)
                 .font(T.font(14, .semibold)).environment(\.locale, Fmt.de)
             if let item { usage(item) }
@@ -77,10 +64,9 @@ struct ProductEditor: View {
         }
         .interactiveDismissDisabled(busy)
         .onAppear(perform: load)
-        .fullScreenCover(item: $firstPhoto, onDismiss: { dismiss() }) { ShotCamera(target: $0) }
         .confirmationDialog("„\(name)“ löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive, action: delete)
-        } message: { Text("Auch die Haken und Auswertungen dazu werden entfernt. Gesichtsfotos bleiben erhalten.") }
+        } message: { Text("Auch die Haken dazu werden entfernt.") }
     }
 
     private var scan: some View {
@@ -159,7 +145,7 @@ struct ProductEditor: View {
         guard let item else { return }
         name = item.name; detail = item.detail; kind = item.kind
         slots = Set(item.slots); weekdays = Set(item.weekdays)
-        symbol = item.symbol; trackFace = item.trackFace; start = item.startDate
+        symbol = item.symbol; start = item.startDate
         photo = PhotoStore.load(item.photoFile)
     }
 
@@ -191,21 +177,19 @@ struct ProductEditor: View {
         target.slots = Array(slots)
         target.weekdays = Array(weekdays)
         target.symbol = symbol
-        target.trackFace = kind == .care && trackFace
         target.startDate = start.startOfDay
         if let photo, photo !== PhotoStore.load(target.photoFile), let file = try? PhotoStore.save(photo) {
             PhotoStore.delete(target.photoFile)
             target.photoFile = file
         }
         do { try ctx.save() } catch { self.error = "Speichern hat nicht geklappt."; return }
-        if item == nil && target.trackFace && Calendar.app.isDateInToday(start) { firstPhoto = .face(due: nil) } else { dismiss() }
+        dismiss()
     }
 
     private func delete() {
         guard let item else { return }
         let id = item.id
         checks.filter { $0.itemID == id }.forEach { ctx.delete($0) }
-        ((try? ctx.fetch(FetchDescriptor<Review>())) ?? []).filter { $0.itemID == id }.forEach { ctx.delete($0) }
         PhotoStore.delete(item.photoFile)
         dismiss()
         ctx.delete(item)

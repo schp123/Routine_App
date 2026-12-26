@@ -4,6 +4,8 @@ import SwiftData
 struct SettingsView: View {
     @Environment(\.modelContext) private var ctx
     @Query(sort: \Item.order) private var items: [Item]
+    @Query private var shots: [Shot]
+    @State private var confirmFaces = false
     @ObservedObject private var health = Health.shared
     @AppStorage("healthOn") private var healthOn = false
     @AppStorage("remindersOn") private var remindersOn = false
@@ -48,6 +50,16 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Deine Daten")
                 Text("Fotos und Einträge liegen nur auf diesem iPhone und, falls eingeschaltet, in deinem iCloud-Backup. An Groq geht nur das Foto oder der Text, den du gerade auswerten lässt. Wenn du die App löschst, sind die Daten weg.").font(T.font(14)).foregroundStyle(T.muted)
+                if !faces.isEmpty {
+                    Button("\(faces.count) alte Gesichtsfotos löschen", role: .destructive) { confirmFaces = true }
+                        .font(T.font(14)).foregroundStyle(Color(hex: "#9A2B1E")).frame(minHeight: 44)
+                        .confirmationDialog("Alte Gesichtsfotos endgültig löschen?", isPresented: $confirmFaces, titleVisibility: .visible) {
+                            Button("Löschen", role: .destructive) {
+                                faces.forEach { PhotoStore.delete($0.file); ctx.delete($0) }
+                                try? ctx.save()
+                            }
+                        }
+                }
                 Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")").font(T.font(12)).foregroundStyle(T.muted)
             }
         }
@@ -55,6 +67,8 @@ struct SettingsView: View {
         .onDisappear { Reminders.reschedule(ctx) }
         .sheet(item: $editing) { ProductEditor(item: $0) }
     }
+
+    private var faces: [Shot] { shots.filter { $0.kindRaw == ShotKind.face.rawValue } }
 
     private var ai: some View {
         VStack(alignment: .leading, spacing: 12) {

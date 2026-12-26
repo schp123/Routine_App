@@ -12,7 +12,7 @@ struct TodayView: View {
 
     @State private var day = Date()
     @State private var editing: Item?
-    @State private var camera: CameraTarget?
+    @State private var camera = false
     @State private var meal: MealStart?
     @State private var feeling = ProcessInfo.processInfo.arguments.contains("-feel")
     @State private var history = ProcessInfo.processInfo.arguments.contains("-verlauf")
@@ -53,7 +53,7 @@ struct TodayView: View {
         .sheet(isPresented: $feeling) { FeelEditor(day: day) }
         .sheet(isPresented: $history) { FeelHistory() }
         .sheet(isPresented: $settings) { SettingsView() }
-        .fullScreenCover(item: $camera) { ShotCamera(target: $0) }
+        .fullScreenCover(isPresented: $camera) { ShotCamera() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in day = .now }
     }
 
@@ -117,8 +117,7 @@ struct TodayView: View {
         switch d.item.kind {
         case .training where isToday: openTraining()
         case .meal: meal = MealStart(title: d.item.name, day: day, due: d.id)
-        case .facePhoto where isToday: camera = .face(due: d.id)
-        case .mirrorPhoto where isToday: camera = .mirror(due: d.id)
+        case .mirrorPhoto where isToday: camera = true
         default: set(d, true)
         }
     }

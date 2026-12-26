@@ -13,7 +13,7 @@ struct BodyView: View {
     @AppStorage("healthOn") private var healthOn = false
 
     @State private var months = 3
-    @State private var camera: CameraTarget?
+    @State private var camera = false
     @State private var beforeID: String?
     @State private var afterID: String?
     @State private var manual = false
@@ -26,7 +26,7 @@ struct BodyView: View {
                 HStack {
                     Headline("Körper")
                     Spacer()
-                    Button("Foto aufnehmen") { camera = .mirror(due: nil) }.buttonStyle(SmallButton())
+                    Button("Foto aufnehmen") { camera = true }.buttonStyle(SmallButton())
                 }
                 weight
                 VStack(alignment: .leading, spacing: 10) {
@@ -43,7 +43,7 @@ struct BodyView: View {
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
         }
         .refreshable { await health.sync(ctx) }
-        .fullScreenCover(item: $camera) { ShotCamera(target: $0) }
+        .fullScreenCover(isPresented: $camera) { ShotCamera() }
         .sheet(isPresented: $manual) { WeightEditor().presentationDetents([.medium]) }
     }
 
