@@ -1,1 +1,1 @@
-Mahlzeiten-Ampel (Nitrosamine, Acrolein, Zucker), Befinden, Einstellungen repariert.
+Erste Version über TestFlight, mit Zugriff auf Apple Health.
