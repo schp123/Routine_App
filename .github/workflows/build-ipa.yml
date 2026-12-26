@@ -25,12 +25,8 @@ jobs:
         with:
           ref: main
 
-      - name: XcodeGen installieren
-        timeout-minutes: 6
-        run: brew install xcodegen
-
       - name: Xcode-Projekt erzeugen
-        run: xcodegen generate
+        run: bash tools/xcodegen.sh
 
       - name: App bauen (unsigniert)
         run: |
@@ -138,14 +134,13 @@ jobs:
 
   # TestFlight: läuft nur, wenn der Schlüssel gesetzt und bei Apple alles angelegt ist (tools/apple_check.py).
   testflight:
-    needs: [build, secrets]
+    needs: secrets
     if: needs.secrets.outputs.enabled == 'true'
     runs-on: macos-26-intel
     timeout-minutes: 45
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       TEAM_ID: ${{ needs.secrets.outputs.team_id }}
       RUN: ${{ github.run_number }}
     steps:
@@ -154,10 +149,11 @@ jobs:
       - name: Projekt erzeugen
         timeout-minutes: 6
         run: |
-          brew install xcodegen
-          xcodegen generate
+          bash tools/xcodegen.sh
 
       - name: API-Schlüssel ablegen
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
