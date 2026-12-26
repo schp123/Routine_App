@@ -10,17 +10,23 @@ permissions:
 
 concurrency:
   group: build-ipa
-  cancel-in-progress: false
+  cancel-in-progress: true
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
 
 jobs:
   build:
     runs-on: macos-26-intel
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
 
       - name: XcodeGen installieren
+        timeout-minutes: 6
         run: brew install xcodegen
 
       - name: Xcode-Projekt erzeugen
@@ -135,6 +141,7 @@ jobs:
     needs: [build, secrets]
     if: needs.secrets.outputs.enabled == 'true'
     runs-on: macos-26-intel
+    timeout-minutes: 45
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -145,6 +152,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Projekt erzeugen
+        timeout-minutes: 6
         run: |
           brew install xcodegen
           xcodegen generate
