@@ -33,6 +33,7 @@ targets:
           - HankenGrotesk_600SemiBold.ttf
         NSCameraUsageDescription: Für Fotos von Produkten, Mahlzeiten, Gesicht und Körper.
         NSHealthShareUsageDescription: Liest Gewicht und Körperfett deiner Waage aus Apple Health.
+        NSHealthUpdateUsageDescription: Routine schreibt nichts in Apple Health. Die App liest nur dein Gewicht und deinen Körperfettanteil.
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: Routine.entitlements
