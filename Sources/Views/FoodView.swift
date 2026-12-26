@@ -36,13 +36,14 @@ struct FoodView: View {
                         .accessibilityLabel("Nächster Tag").disabled(Calendar.app.isDateInToday(day)).opacity(Calendar.app.isDateInToday(day) ? 0.3 : 1)
                 }
                 MacroRow(macros: sum)
-                if list.isEmpty { Text("Noch nichts erfasst. Ein Foto vom Teller genügt.").foregroundStyle(T.muted) }
+                if list.isEmpty { Text("Noch nichts erfasst. Mach ein Foto vom Teller oder sag einfach, was du gegessen hast.").foregroundStyle(T.muted) }
                 ForEach(list) { m in row(m) }
             }
             .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
         }
         .sheet(item: $editor) { MealEditor(start: $0) }
         .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-neu") { editor = MealStart(title: "Abendessen", day: .now) }
             if ProcessInfo.processInfo.arguments.contains("-meal"), let m = meals.first { editor = MealStart(title: m.title, day: m.date, meal: m) }
         }
         .sheet(item: $feelFor) { FeelEditor(day: $0.date, preselected: $0.id) }
@@ -119,6 +120,7 @@ struct MealEditor: View {
     @State private var error: String?
     @State private var loaded = false
     @State private var confirmDelete = false
+    @State private var speaking = false
 
     var body: some View {
         SheetFrame(title: start.meal == nil ? "Mahlzeit" : "Bearbeiten") {
@@ -128,13 +130,22 @@ struct MealEditor: View {
             }
             PhotoSource(cameraTitle: photo == nil ? "Teller fotografieren" : "Neu fotografieren") { img in
                 photo = img
-                run { try await Recognize.meal(img) }
+                let w = trimmed
+                run { try await Recognize.meal(img, words: w) }
             }
-            .disabled(busy)
+            .disabled(busy || speaking)
             VStack(alignment: .leading, spacing: 10) {
-                LineField(label: "Oder beschreiben", text: $words, hint: "z. B. 2 Eier und eine Scheibe Toast")
-                Button("Aus Text berechnen") { let t = words; run { try await Recognize.meal(text: t) } }
-                    .buttonStyle(OutlineButton()).disabled(busy || words.trimmingCharacters(in: .whitespaces).isEmpty)
+                SectionTitle(photo == nil ? "Oder beschreiben" : "Etwas dazu sagen")
+                VoiceButton(title: "Einsprechen", onText: { t in
+                    words = trimmed.isEmpty ? t : trimmed + " " + t
+                    describe()
+                }, error: $error, active: $speaking)
+                .disabled(busy)
+                TextField("z. B. 2 Eier und eine Scheibe Toast mit Butter", text: $words, axis: .vertical)
+                    .lineLimit(2...6).padding(12).overlay(Rectangle().stroke(Color(hex: "#7A7A76"), lineWidth: 1))
+                    .accessibilityLabel("Beschreibung")
+                Button("Aus Text berechnen", action: describe)
+                    .buttonStyle(OutlineButton()).disabled(busy || speaking || trimmed.isEmpty)
             }
             if busy { HStack(spacing: 10) { ProgressView(); Text("KI schätzt die Mengen").foregroundStyle(T.muted) } }
             if let error { ErrorNote(text: error) }
@@ -159,9 +170,9 @@ struct MealEditor: View {
             }
         } footer: {
             Button("Mahlzeit speichern", action: save).buttonStyle(PrimaryButton())
-                .disabled(busy || title.trimmingCharacters(in: .whitespaces).isEmpty || (foods.isEmpty && photo == nil))
+                .disabled(busy || speaking || title.trimmingCharacters(in: .whitespaces).isEmpty || (foods.isEmpty && photo == nil))
         }
-        .interactiveDismissDisabled(busy)
+        .interactiveDismissDisabled(busy || speaking)
         .onAppear(perform: load)
         .confirmationDialog("Mahlzeit löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
@@ -172,6 +183,14 @@ struct MealEditor: View {
                 try? ctx.save()
             }
         }
+    }
+
+    private var trimmed: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func describe() {
+        let t = trimmed, img = photo
+        guard !t.isEmpty else { return }
+        run { if let img { try await Recognize.meal(img, words: t) } else { try await Recognize.meal(text: t) } }
     }
 
     private func foodRow(_ f: Binding<Food>) -> some View {

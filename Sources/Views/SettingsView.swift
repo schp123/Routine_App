@@ -49,7 +49,7 @@ struct SettingsView: View {
             Hairline()
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Deine Daten")
-                Text("Fotos und Einträge liegen nur auf diesem iPhone und, falls eingeschaltet, in deinem iCloud-Backup. An Groq geht nur das Foto oder der Text, den du gerade auswerten lässt. Wenn du die App löschst, sind die Daten weg.").font(T.font(14)).foregroundStyle(T.muted)
+                Text("Fotos und Einträge liegen nur auf diesem iPhone und, falls eingeschaltet, in deinem iCloud-Backup. An Groq geht nur das Foto, der Text oder die Sprachaufnahme, die du gerade auswerten lässt. Wenn du die App löschst, sind die Daten weg.").font(T.font(14)).foregroundStyle(T.muted)
                 if !faces.isEmpty {
                     Button("\(faces.count) alte Gesichtsfotos löschen", role: .destructive) { confirmFaces = true }
                         .font(T.font(14)).foregroundStyle(Color(hex: "#9A2B1E")).frame(minHeight: 44)

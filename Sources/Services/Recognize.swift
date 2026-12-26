@@ -65,12 +65,14 @@ enum Recognize {
     Führe Öl, Soße und Getränke mit Kalorien einzeln auf, wenn sie erkennbar sind. Ist kein Essen erkennbar: {"foods":[]}
     """
 
-    static func meal(_ image: UIImage) async throws -> [Food] {
-        try await foods(prompt: "Welche Lebensmittel sind auf dem Foto und wie viel davon?\n" + mealRules, images: [image])
+    /// words: was der Nutzer dazu gesagt oder geschrieben hat. Seine Angaben gehen vor der Schätzung vom Foto.
+    static func meal(_ image: UIImage, words: String = "") async throws -> [Food] {
+        let hint = words.isEmpty ? "" : "Der Nutzer sagt dazu: \"\(words)\"\nSeine Angaben zu Lebensmitteln, Mengen und Zubereitung haben Vorrang vor dem Foto.\n"
+        return try await foods(prompt: "Welche Lebensmittel sind auf dem Foto und wie viel davon?\n" + hint + mealRules, images: [image])
     }
 
     static func meal(text: String) async throws -> [Food] {
-        try await foods(prompt: "Der Nutzer hat gegessen: \"\(text)\"\nZerlege das in Lebensmittel.\n" + mealRules, images: [])
+        try await foods(prompt: "Der Nutzer hat gegessen: \"\(text)\"\nZerlege das in Lebensmittel. Genannte Mengen genau übernehmen, fehlende realistisch schätzen. Korrigiert er sich im Satz, zählt das Letztgenannte.\n" + mealRules, images: [])
     }
 
     private static func foods(prompt: String, images: [UIImage]) async throws -> [Food] {

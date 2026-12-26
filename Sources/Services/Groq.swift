@@ -4,6 +4,7 @@ import UIKit
 enum AIConfig {
     static let defaultVision = "qwen/qwen3.8-27b"
     static let defaultText = "openai/gpt-oss-120b"
+    static let speech = "whisper-large-v3"
 
     static var key: String { Keychain.get("groq") }
     static var hasKey: Bool { !key.isEmpty }
@@ -95,7 +96,7 @@ enum Groq {
             switch status {
             case 401: "Der Groq-Key wird nicht akzeptiert. Prüfe ihn in den Einstellungen."
             case 404: "Groq kennt das eingestellte Modell nicht mehr. Trag in den Einstellungen ein aktuelles ein."
-            case 413: "Das Foto ist für das kostenlose Limit zu groß. Versuch es mit einem anderen Bild."
+            case 413: "Das Foto oder die Aufnahme ist für das kostenlose Limit zu groß. Versuch es etwas kleiner oder kürzer."
             case 429: "Das kostenlose Groq-Limit ist gerade erreicht. Versuch es in einer Minute noch einmal."
             case 500...: "Groq ist gerade nicht erreichbar. Versuch es später noch einmal."
             default: "Groq meldet einen Fehler (\(status)): \(message)"
@@ -115,6 +116,14 @@ enum Groq {
         req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let data = try await fetch(req)
+        guard let text = (try? JSONDecoder().decode(Reply.self, from: data))?.choices.first?.message.content, !text.isEmpty else {
+            throw AppError("Die KI hat nichts geantwortet. Bitte noch einmal versuchen.")
+        }
+        return text
+    }
+
+    private static func fetch(_ req: URLRequest) async throws -> Data {
         let data: Data, resp: URLResponse
         do {
             (data, resp) = try await URLSession.shared.data(for: req)
@@ -128,9 +137,37 @@ enum Groq {
             let msg = (try? JSONDecoder().decode(Failure.self, from: data))?.error?.message ?? "unbekannt"
             throw HTTPProblem(status: status, message: msg)
         }
-        guard let text = (try? JSONDecoder().decode(Reply.self, from: data))?.choices.first?.message.content, !text.isEmpty else {
-            throw AppError("Die KI hat nichts geantwortet. Bitte noch einmal versuchen.")
+        return data
+    }
+
+    private struct Transcript: Decodable { let text: String }
+
+    /// Sprache zu Text, auf Deutsch.
+    static func transcribe(_ audio: Data) async throws -> String {
+        let key = AIConfig.key
+        guard !key.isEmpty else { throw AppError("Für die KI fehlt noch dein Groq-Key. Trag ihn in den Einstellungen ein.") }
+        let mark = "routine-\(UUID().uuidString)"
+        var body = Data()
+        func field(_ name: String, _ value: String) {
+            body.append(Data("--\(mark)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
         }
-        return text
+        field("model", AIConfig.speech)
+        field("language", "de")
+        field("response_format", "json")
+        field("prompt", "Mahlzeit mit Mengen: 200 g Skyr, eine Handvoll Heidelbeeren, 2 Scheiben Vollkornbrot, 1 EL Olivenöl.")
+        body.append(Data("--\(mark)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"mahlzeit.m4a\"\r\nContent-Type: audio/mp4\r\n\r\n".utf8))
+        body.append(audio)
+        body.append(Data("\r\n--\(mark)--\r\n".utf8))
+        var req = URLRequest(url: URL(string: "https://api.groq.com/openai/v1/audio/transcriptions")!, timeoutInterval: 60)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        req.setValue("multipart/form-data; boundary=\(mark)", forHTTPHeaderField: "Content-Type")
+        req.httpBody = body
+        do {
+            let data = try await fetch(req)
+            let text = (try? JSONDecoder().decode(Transcript.self, from: data))?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard text.count > 1 else { throw AppError("Es war nichts zu verstehen. Bitte noch einmal sprechen.") }
+            return text
+        } catch let e as HTTPProblem { throw AppError(e.readable) }
     }
 }
