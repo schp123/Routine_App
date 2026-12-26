@@ -55,6 +55,7 @@ jobs:
             if ! xcrun simctl spawn "$UDID" launchctl list | grep -q de.egler.routine; then echo "CRASH bei $NAME" | tee -a shots/crashes.txt; fi
           }
           NAME=0-aufwaermen shot -demo -tab today
+          NAME=0-aufwaermen-mahlzeit shot -demo -tab food -meal
           NAME=1-einsprechen shot -demo -tab food -neu
           NAME=2-mahlzeit shot -demo -tab food -meal
           find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
