@@ -11,18 +11,18 @@
       "bundleIdentifier": "de.egler.routine",
       "developerName": "Egler",
       "subtitle": "NEMs, Pflege, Essen, Körper",
-      "localizedDescription": "Deine tägliche Routine: NEMs und Cremes abhaken, Mahlzeiten, Befinden, Gewicht und Hautverlauf.",
+      "localizedDescription": "Deine tägliche Routine: NEMs und Cremes abhaken, Mahlzeiten, Befinden, Training und Gewicht.",
       "iconURL": "https://raw.githubusercontent.com/schp123/Routine_App/main/Sources/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
       "tintColor": "#111111",
       "category": "lifestyle",
       "versions": [
         {
-          "version": "1.16",
-          "buildVersion": "16",
-          "date": "2026-12-26T19:50:34Z",
-          "localizedDescription": "Neu: Training mit Plänen, Satz- und Pausentimer, Verlauf, Rekorden und Geräteerkennung per Foto.",
-          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-16/Routine.ipa",
-          "size": 1371053,
+          "version": "1.17",
+          "buildVersion": "17",
+          "date": "2026-12-26T21:05:16Z",
+          "localizedDescription": "Mahlzeiten einsprechen. Gesichtsbereich entfernt.",
+          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-17/Routine.ipa",
+          "size": 1312455,
           "minOSVersion": "17.0"
         }
       ],
