@@ -157,7 +157,7 @@ struct RecoveryCards: View {
                     .foregroundStyle(Calendar.app.isDateInToday(p.0) ? T.ink : T.ink.opacity(0.32)).cornerRadius(8)
             }
             .chartXAxis { AxisMarks(values: .stride(by: .day)) { AxisValueLabel(format: .dateTime.weekday(.abbreviated).locale(Fmt.de), centered: true) } }
-            .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { AxisGridLine().foregroundStyle(T.line); AxisValueLabel() } }
+            .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { AxisGridLine().foregroundStyle(T.line); AxisValueLabel(format: FloatingPointFormatStyle<Double>().locale(Fmt.de)) } }
             .frame(height: 128)
         }
     }
