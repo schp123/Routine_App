@@ -46,7 +46,7 @@ struct BodyView: View {
             }
             CoachCard(area: .body)
         }
-        .refreshable { await health.sync(ctx); await VitalsStore.shared.refresh() }
+        .refreshable { await Task { await health.sync(ctx); await VitalsStore.shared.refresh() }.value }
         .fullScreenCover(isPresented: $camera) { ShotCamera() }
         .sheet(isPresented: $manual) { WeightEditor().presentationDetents([.medium]) }
     }

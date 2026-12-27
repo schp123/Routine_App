@@ -39,7 +39,8 @@ struct NutrientCard: View {
             Button(sex.isEmpty ? "Richtwerte einstellen" : "Alle Nährstoffe") { open = true }.buttonStyle(OutlineButton())
         }
         .sheet(isPresented: $open) { NutrientSheet(day: day) }
-        .task(id: meals.map { "\($0.id)\($0.foodsData.count)" }.joined()) { await ai.enrich(ctx) }
+        // Eigener Task: Die Anfrage soll weiterlaufen, wenn sich die Ansicht ändert.
+        .task(id: meals.flatMap(\.foods).map(\.name).joined(separator: "|")) { Task { await ai.enrich(ctx) } }
     }
 }
 

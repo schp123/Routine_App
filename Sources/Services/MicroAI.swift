@@ -9,6 +9,8 @@ final class MicroAI: ObservableObject {
     @Published private(set) var working = false
     @Published var error: String?
 
+    /// Während einer Anfrage kam etwas Neues dazu.
+    private var again = false
     private var cache: [String: [String: Double]]
     private let file = URL.applicationSupportDirectory.appendingPathComponent("micros.json")
 
@@ -18,13 +20,16 @@ final class MicroAI: ObservableObject {
 
     /// Ergänzt fehlende Werte in den neuesten Mahlzeiten.
     func enrich(_ ctx: ModelContext, days: Int = 7) async {
-        guard !working else { return }
+        guard !working else { again = true; return }
         let from = Date().adding(days: -days).startOfDay
         let meals = ((try? ctx.fetch(FetchDescriptor<Meal>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []).filter { $0.date >= from }
         let open = meals.flatMap(\.foods).filter { $0.validMicros == nil && $0.grams > 0 }
         guard !open.isEmpty else { return }
         working = true; error = nil
-        defer { working = false }
+        defer {
+            working = false
+            if again { again = false; Task { await enrich(ctx, days: days) } }
+        }
         apply(meals, ctx)
         var names: [String] = []
         for f in open where cache[key(f.name)] == nil && !names.contains(where: { key($0) == key(f.name) }) { names.append(f.name) }

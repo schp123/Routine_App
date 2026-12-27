@@ -24,7 +24,10 @@ struct CoachCard: View {
             }
             Button("Coach fragen") { chat = CoachStart() }.buttonStyle(OutlineButton())
         }
-        .onAppear(perform: load)
+        .onAppear {
+            load()
+            if ProcessInfo.processInfo.arguments.contains("-coach") { chat = CoachStart() }
+        }
         .onChange(of: vitals.days) { _, _ in load() }
         .sheet(item: $chat, onDismiss: load) { CoachChat(start: $0, area: area) }
     }

@@ -95,7 +95,11 @@ final class VitalsStore: ObservableObject {
         let q = HKStatisticsCollectionQueryDescriptor(
             predicate: .quantitySample(type: HKQuantityType(id), predicate: HKQuery.predicateForSamples(withStart: from, end: nil)),
             options: opt, anchorDate: from, intervalComponents: DateComponents(day: 1))
-        guard let r = try? await q.result(for: store) else { return }
+        guard let r = try? await q.result(for: store) else {
+            // Bei einem Lesefehler bleiben die bisherigen Werte stehen.
+            for (k, d) in days where k >= from.dayKey { if let v = d[keyPath: path] { out[k, default: DayVitals()][keyPath: path] = v } }
+            return
+        }
         for s in r.statistics() {
             guard let v = (opt == .cumulativeSum ? s.sumQuantity() : s.averageQuantity())?.doubleValue(for: unit), v > 0 else { continue }
             out[s.startDate.dayKey, default: DayVitals()][keyPath: path] = id == .oxygenSaturation ? v * 100 : v
@@ -105,7 +109,14 @@ final class VitalsStore: ObservableObject {
     private func sleep(_ from: Date, _ out: inout [String: DayVitals]) async {
         let q = HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: HKQuery.predicateForSamples(withStart: from, end: nil))],
                                         sortDescriptors: [SortDescriptor(\.startDate)])
-        guard let list = try? await q.result(for: store) else { return }
+        guard let list = try? await q.result(for: store) else {
+            for (k, d) in days where k >= from.dayKey && d.asleep != nil {
+                var o = out[k] ?? DayVitals()
+                o.asleep = d.asleep; o.deep = d.deep; o.rem = d.rem; o.light = d.light; o.awake = d.awake; o.bed = d.bed; o.wake = d.wake
+                out[k] = o
+            }
+            return
+        }
         // Nacht = Tag des Aufwachens. Was ab 18 Uhr beginnt, gehört zum nächsten Tag.
         let nights = Dictionary(grouping: list) { s in s.startDate.addingTimeInterval(6 * 3600).dayKey }
         for (k, night) in nights {

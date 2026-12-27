@@ -178,7 +178,14 @@ struct HeroPage<Hero: View, Backdrop: View, Content: View>: View {
                     .padding(.horizontal, 16).padding(.bottom, 32)
             }
         }
+        .defaultScrollAnchor(demoAnchor)
         .scrollIndicators(.hidden)
         .background { AmbientPage() }
     }
+}
+
+/// Nur für Testbilder: -unten springt ans Ende, -mitte in die Mitte.
+var demoAnchor: UnitPoint? {
+    let a = ProcessInfo.processInfo.arguments
+    return a.contains("-unten") ? .bottom : a.contains("-mitte") ? .center : nil
 }

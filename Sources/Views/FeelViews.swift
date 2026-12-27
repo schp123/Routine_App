@@ -158,6 +158,7 @@ struct SheetFrame<Content: View, Footer: View>: View {
             }
             .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 24)
         }
+        .defaultScrollAnchor(demoAnchor)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Ohne Fußbereich nichts einfügen: Ein leerer Bereich mit Hintergrund würde das ganze Fenster überdecken.
