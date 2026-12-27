@@ -16,6 +16,7 @@ struct ProductEditor: View {
     @State private var weekdays: Set<Int> = []
     @State private var symbol = SymbolSpec(shape: .tube)
     @State private var start = Date()
+    @State private var micros: [String: Double] = [:]
     @State private var busy = false
     @State private var error: String?
     @State private var confirmDelete = false
@@ -43,6 +44,7 @@ struct ProductEditor: View {
                     .padding(.top, 8)
                 }
             }
+            if kind == .supplement { LabelEditor(values: $micros, serving: detail) }
             choice("Wann", Slot.allCases.map { s in
                 (s.title, slots.contains(s), { if slots.contains(s) { slots.remove(s) } else { slots.insert(s) } })
             })
@@ -147,6 +149,7 @@ struct ProductEditor: View {
         slots = Set(item.slots); weekdays = Set(item.weekdays)
         symbol = item.symbol; start = item.startDate
         photo = PhotoStore.load(item.photoFile)
+        micros = item.micros
     }
 
     private func read(_ img: UIImage) async {
@@ -177,6 +180,7 @@ struct ProductEditor: View {
         target.slots = Array(slots)
         target.weekdays = Array(weekdays)
         target.symbol = symbol
+        target.micros = kind == .supplement ? micros.filter { $0.value > 0 } : [:]
         target.startDate = start.startOfDay
         if let photo, photo !== PhotoStore.load(target.photoFile), let file = try? PhotoStore.save(photo) {
             PhotoStore.delete(target.photoFile)

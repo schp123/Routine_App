@@ -35,6 +35,18 @@ enum Demo {
         ctx.insert(Feel(level: 4, context: .meal, states: ["Wach", "Angenehm satt"], note: "", mealID: lunch.id))
         ctx.insert(Shot(date: Date().adding(days: -70), kind: .mirror, file: "demo-c"))
         ctx.insert(Shot(date: .now, kind: .mirror, file: "demo-d"))
+        UserDefaults.standard.set("male", forKey: "sex"); UserDefaults.standard.set(1995, forKey: "birthYear"); UserDefaults.standard.set(182.0, forKey: "heightCm")
+        om.micros = ["epadha": 600]; d3.micros = ["d": 50, "zn": 25]
+        let mic: [String: [String: Double]] = [
+            "Hähnchenbrust": ["b3": 11, "b6": 0.6, "se": 24, "p": 220, "ka": 300, "mg": 28, "zn": 1, "b12": 0.3, "na": 70, "b5": 1, "fe": 0.7, "chol": 80],
+            "Reis, gekocht": ["mg": 12, "mn": 0.5, "se": 7, "ka": 35, "fiber": 0.4, "p": 43, "cu": 0.07, "zn": 0.5],
+            "Speck, gebraten": ["na": 1900, "b1": 0.6, "se": 50, "zn": 3, "p": 380, "ka": 500, "b12": 1, "satfat": 14],
+            "Knuspermüsli": ["fiber": 8, "mg": 95, "mn": 2.8, "fe": 3, "zn": 2, "ka": 330, "p": 260, "cu": 0.4, "b1": 0.4, "e": 4, "sugar": 24]]
+        for m in (try? ctx.fetch(FetchDescriptor<Meal>())) ?? [] {
+            var f = m.foods
+            for i in f.indices { f[i].micros = mic[f[i].name]; f[i].microName = f[i].name }
+            m.foods = f
+        }
         training(ctx)
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-foto") { lunch.photoFile = try? PhotoStore.save(plate()) }

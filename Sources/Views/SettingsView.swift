@@ -8,6 +8,11 @@ struct SettingsView: View {
     @State private var confirmFaces = false
     @ObservedObject private var health = Health.shared
     @AppStorage("healthOn") private var healthOn = false
+    @AppStorage("vitalsOn") private var vitalsOn = false
+    @AppStorage("coachOK") private var coachOK = false
+    @ObservedObject private var vitals = VitalsStore.shared
+    @ObservedObject private var google = GoogleHealth.shared
+    @State private var fitbit = false
     @AppStorage("remindersOn") private var remindersOn = false
     @AppStorage("askAfterMeal") private var askAfterMeal = false
     @AppStorage("visionModel") private var vision = ""
@@ -24,11 +29,17 @@ struct SettingsView: View {
             Hairline()
             reminders
             Hairline()
+            VStack(alignment: .leading, spacing: 16) { SectionTitle("Über dich"); ProfileFields() }
+            Hairline()
             VStack(alignment: .leading, spacing: 8) {
-                SectionTitle("Waage")
-                Text(healthOn ? "Mit Apple Health verbunden. Neue Messungen kommen beim Öffnen der App an." : "Die Renpho-App gibt Gewicht und Körperfett an Apple Health weiter, Routine liest sie dort aus.").font(T.font(14)).foregroundStyle(T.muted)
-                Button(healthOn ? "Jetzt abgleichen" : "Mit Apple Health verbinden") { Task { await health.connect(ctx) } }.buttonStyle(OutlineButton())
+                SectionTitle("Gesundheitsdaten")
+                Text(healthOn ? "Die Waage ist über Apple Health verbunden." : "Die Renpho-App gibt Gewicht und Körperfett an Apple Health weiter, Routine liest sie dort aus.").font(T.font(14)).foregroundStyle(T.muted)
+                Button(healthOn ? "Waage jetzt abgleichen" : "Waage verbinden") { Task { await health.connect(ctx) } }.buttonStyle(OutlineButton())
                 if let m = health.message { Text(m).font(T.font(14)) }
+                Text(vitalsOn ? "Schritte, Energie, Schlaf und Puls kommen aus Apple Health." : "Schritte, Energie, Schlaf und Puls sind noch nicht freigegeben.").font(T.font(14)).foregroundStyle(T.muted).padding(.top, 8)
+                Button(vitalsOn ? "Jetzt abgleichen" : "Schritte und Schlaf freigeben") { Task { await vitals.connectHealth() } }.buttonStyle(OutlineButton())
+                Button(google.connected ? "Fitbit-Verbindung verwalten" : "Fitbit direkt verbinden (HRV)") { fitbit = true }.buttonStyle(OutlineButton())
+                if let m = vitals.message { Text(m).font(T.font(14)) }
             }
             Hairline()
             VStack(alignment: .leading, spacing: 0) {
@@ -49,7 +60,7 @@ struct SettingsView: View {
             Hairline()
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Deine Daten")
-                Text("Fotos und Einträge liegen nur auf diesem iPhone und, falls eingeschaltet, in deinem iCloud-Backup. An Groq geht nur das Foto, der Text oder die Sprachaufnahme, die du gerade auswerten lässt. Wenn du die App löschst, sind die Daten weg.").font(T.font(14)).foregroundStyle(T.muted)
+                Text("Fotos und Einträge liegen nur auf diesem iPhone und, falls eingeschaltet, in deinem iCloud-Backup. An Groq geht nur das Foto, der Text oder die Sprachaufnahme, die du gerade auswerten lässt, außerdem die Namen deiner Lebensmittel für die Mikronährstoffe und deine Werte, wenn du den Coach fragst. Wenn du die App löschst, sind die Daten weg.").font(T.font(14)).foregroundStyle(T.muted)
                 if !faces.isEmpty {
                     Button("\(faces.count) alte Gesichtsfotos löschen", role: .destructive) { confirmFaces = true }
                         .font(T.font(14)).foregroundStyle(T.danger).frame(minHeight: 48)
@@ -65,6 +76,7 @@ struct SettingsView: View {
         }
         .onAppear { key = AIConfig.key }
         .onDisappear { Reminders.reschedule(ctx) }
+        .sheet(isPresented: $fitbit) { FitbitSetup() }
         .sheet(item: $editing) { ProductEditor(item: $0) }
     }
 
@@ -80,6 +92,12 @@ struct SettingsView: View {
                 .buttonStyle(OutlineButton()).disabled(testing)
             if let status { Text(status).font(T.font(14)) }
             Link("Kostenlosen Key anlegen", destination: URL(string: "https://console.groq.com/keys")!).font(T.font(14)).underline()
+            Toggle(isOn: $coachOK) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Coach darf meine Werte nutzen").font(T.font(14, .semibold))
+                    Text("Bei jeder Frage geht eine Zusammenfassung an Groq").font(T.font(14)).foregroundStyle(T.muted)
+                }
+            }
             DisclosureGroup("Modelle") {
                 VStack(spacing: 16) {
                     LineField(label: "Für Fotos", text: $vision, hint: AIConfig.defaultVision)

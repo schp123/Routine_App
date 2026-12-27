@@ -25,6 +25,7 @@ struct TrainingView: View {
         } content: {
             week
             planSection
+            CoachCard(area: .training)
             if !finished.isEmpty { historySection }
         }
         .sheet(item: $editing) { PlanEditor(plan: $0.plan) }

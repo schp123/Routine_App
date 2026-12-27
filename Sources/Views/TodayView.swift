@@ -11,6 +11,7 @@ struct TodayView: View {
     @Query(sort: \Weight.date, order: .reverse) private var weights: [Weight]
     @Query(sort: \Feel.date, order: .reverse) private var feels: [Feel]
 
+    @ObservedObject private var vitals = VitalsStore.shared
     @State private var day = Date()
     @State private var editing: Item?
     @State private var camera = false
@@ -40,6 +41,10 @@ struct TodayView: View {
                         }
                     }
                 }
+            }
+            if isToday {
+                if vitals.hasAny { VitalsCard(open: openBody) }
+                CoachCard(area: .today)
             }
             feelSection
             if isToday, let w = weights.first { weightRow(w) }

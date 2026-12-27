@@ -70,7 +70,7 @@ struct RootView: View {
         .sheet(isPresented: $adding) { ProductEditor(item: nil) }
         .onChange(of: phase, initial: true) { _, p in
             if p == .active { withAnimation(.easeInOut(duration: 1.2)) { light = .current } }
-            if p == .active { Task { await Health.shared.sync(ctx) } }
+            if p == .active { Task { await Health.shared.sync(ctx); await VitalsStore.shared.refresh() } }
             if p == .active || p == .background { Reminders.reschedule(ctx) }
         }
     }

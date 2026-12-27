@@ -10,8 +10,10 @@ struct BodyView: View {
     @Query private var checks: [Check]
     @Query private var workouts: [Workout]
     @ObservedObject private var health = Health.shared
+    @ObservedObject private var vitals = VitalsStore.shared
     @AppStorage("healthOn") private var healthOn = false
 
+    @AppStorage("bodyPart") private var part = "recovery"
     @State private var months = 3
     @State private var camera = false
     @State private var beforeID: String?
@@ -26,20 +28,25 @@ struct BodyView: View {
         } backdrop: {
             Room(ground: 192)
         } content: {
-            weight
-            Card {
-                CardTitle("Im Spiegel")
-                if shots.isEmpty {
-                    Text("Noch kein Spiegelfoto. Am besten einmal pro Woche, morgens, gleicher Spiegel und gleiches Licht.").foregroundStyle(T.muted)
-                } else {
-                    ShotCompare(shots: shots, before: shots.first { $0.id == beforeID } ?? shots.first, after: shots.first { $0.id == afterID } ?? shots.last,
-                                beforeID: $beforeID, afterID: $afterID, caption: caption)
+            if recovery {
+                RecoveryCards()
+            } else {
+                weight
+                Card {
+                    CardTitle("Im Spiegel")
+                    if shots.isEmpty {
+                        Text("Noch kein Spiegelfoto. Am besten einmal pro Woche, morgens, gleicher Spiegel und gleiches Licht.").foregroundStyle(T.muted)
+                    } else {
+                        ShotCompare(shots: shots, before: shots.first { $0.id == beforeID } ?? shots.first, after: shots.first { $0.id == afterID } ?? shots.last,
+                                    beforeID: $beforeID, afterID: $afterID, caption: caption)
+                    }
+                    if healthOn == false { Button("Spiegelfoto aufnehmen") { camera = true }.buttonStyle(OutlineButton()) }
                 }
-                if healthOn == false { Button("Spiegelfoto aufnehmen") { camera = true }.buttonStyle(OutlineButton()) }
+                if !shots.isEmpty { Card { ShotStrip(shots: shots) } }
             }
-            if !shots.isEmpty { Card { ShotStrip(shots: shots) } }
+            CoachCard(area: .body)
         }
-        .refreshable { await health.sync(ctx) }
+        .refreshable { await health.sync(ctx); await VitalsStore.shared.refresh() }
         .fullScreenCover(isPresented: $camera) { ShotCamera() }
         .sheet(isPresented: $manual) { WeightEditor().presentationDetents([.medium]) }
     }
@@ -51,15 +58,43 @@ struct BodyView: View {
         return "\(Fmt.one(near.kg)) kg"
     }
 
+    private var recovery: Bool { part == "recovery" }
+
     private var hero: some View {
-        let last = weights.last
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(last.map { "Körper, \(Calendar.app.isDateInToday($0.date) ? "heute" : Fmt.long($0.date))" } ?? "Körper").font(T.font(16))
-                Spacer()
-                GlassIcon(symbol: "plus.forwardslash.minus", label: "Gewicht selbst eintragen") { manual = true }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                HStack(spacing: 0) { segment("Erholung", "recovery"); segment("Gewicht", "weight") }.padding(4).glassCapsule()
+                Spacer(minLength: 0)
+                if !recovery { GlassIcon(symbol: "plus.forwardslash.minus", label: "Gewicht selbst eintragen") { manual = true } }
             }
             .padding(.bottom, 24)
+            if recovery { recoveryHero } else { weightHero }
+        }
+    }
+
+    private func segment(_ t: String, _ id: String) -> some View {
+        Button { withAnimation(.snappy(duration: 0.24)) { part = id } } label: {
+            Text(t).font(T.font(14, part == id ? .semibold : .regular)).padding(.horizontal, 16).frame(minHeight: 40)
+                .background { if part == id { Capsule().fill(Color.white.opacity(0.72)) } }.contentShape(Capsule())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(part == id ? .isSelected : [])
+    }
+
+    private var recoveryHero: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            RecoveryHero()
+            let hrv = vitals.series(30, \.hrv).map(\.1)
+            if hrv.count > 2 { Curve(values: hrv).padding(.horizontal, -16).frame(maxHeight: .infinity).padding(.vertical, 24) } else { Spacer(minLength: 24) }
+            if !vitals.healthOn && !ProcessInfo.processInfo.arguments.contains("-demo") {
+                Button("Mit Apple Health verbinden") { Task { await vitals.connectHealth() } }.buttonStyle(PrimaryButton())
+            }
+        }
+    }
+
+    private var weightHero: some View {
+        let last = weights.last
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(last.map { Calendar.app.isDateInToday($0.date) ? "Heute" : Fmt.long($0.date) } ?? "").font(T.font(16))
             if let last {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(Fmt.one(last.kg)).font(T.font(56, .medium)).tracking(-2)

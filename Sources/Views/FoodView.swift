@@ -32,8 +32,10 @@ struct FoodView: View {
             } else { Room(ground: 192) }
         } content: {
             Card { MacroRow(macros: sum, showKcal: false) }
+            NutrientCard(day: day, meals: meals)
             if list.isEmpty { Card { Text("Noch nichts erfasst. Mach ein Foto vom Teller oder sag einfach, was du gegessen hast.").font(T.font(16)) } }
             ForEach(list.reversed()) { m in Card { row(m) } }
+            CoachCard(area: .food)
         }
         .sheet(item: $editor) { MealEditor(start: $0) }
         .onAppear {

@@ -105,7 +105,16 @@ struct CoachData {
         if !foods.isEmpty { l.append("Oft gegessen: " + foods.joined(separator: ", ")) }
         let sup = items.filter { $0.endDate == nil && $0.kind == .supplement }.map { i in "\(i.name) \(i.detail)" + (i.micros.isEmpty ? "" : " (" + i.micros.compactMap { k, v in Nutrient.byID[k].map { "\($0.name) \($0.text(v))" } }.joined(separator: ", ") + ")") }
         if !sup.isEmpty { l.append("NEMs: " + sup.joined(separator: "; ")) }
-        let tr = workouts.prefix(4).map { w in "\(Fmt.short(w.start)) \(w.title): " + w.entries.map { e in "\(e.name) " + (e.sets.filter { $0.kind != .warmup }.max { ($0.oneRM ?? 0) < ($1.oneRM ?? 0) }.map { "\(Fmt.kg($0.kg ?? 0)) kg x \($0.reps ?? 0)" } ?? "") }.joined(separator: ", ") }
+        var tr: [String] = []
+        for w in workouts.prefix(4) {
+            var parts: [String] = []
+            for e in w.entries {
+                let work = e.sets.filter { $0.kind != .warmup }
+                let top = work.max(by: { ($0.oneRM ?? 0) < ($1.oneRM ?? 0) })
+                parts.append(top.map { "\(e.name) \(Fmt.kg($0.kg ?? 0)) kg x \($0.reps ?? 0)" } ?? e.name)
+            }
+            tr.append("\(Fmt.short(w.start)) \(w.title): " + parts.joined(separator: ", "))
+        }
         if !tr.isEmpty { l.append("Letzte Trainings (bester Satz): " + tr.joined(separator: " | ")) }
         let fe = feels.prefix(6).map { "\(Fmt.short($0.date)) \($0.levelTitle)\($0.states.isEmpty ? "" : ": " + $0.states.joined(separator: ", "))" }
         if !fe.isEmpty { l.append("Befinden: " + fe.joined(separator: " | ")) }

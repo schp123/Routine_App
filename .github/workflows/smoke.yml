@@ -31,6 +31,16 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath dd CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 build > sim-build.log 2>&1 || { grep -E "error:|note:" sim-build.log | head -40; mkdir -p shots; grep -E -B2 -A6 "error:" sim-build.log | head -200 > shots/build-errors.txt; exit 1; }
 
+      # Ausgelieferte Version bauen, um das Update mit vorhandenen Daten zu prüfen.
+      - name: Vorversion bauen
+        if: github.ref_name != 'main'
+        run: |
+          git worktree add ../alt 841cd01
+          cd ../alt && bash tools/xcodegen.sh
+          xcodebuild -project Routine.xcodeproj -scheme Routine -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 build | tail -3
+
       - name: Starten & Screenshots
         if: success()
         run: |
@@ -54,10 +64,15 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/$NAME.png"
             if ! xcrun simctl spawn "$UDID" launchctl list | grep -q de.egler.routine; then echo "CRASH bei $NAME" | tee -a shots/crashes.txt; fi
           }
-          NAME=00-aufwaermen shot -demo -tab today
-          NAME=01-training-leer shot -tab training -licht night
-          NAME=02-training shot -demo -tab training -licht day
-          NAME=03-essen-foto shot -demo -tab food -foto -licht day
+          NAME=00-vor-update shot -tab today
+          xcrun simctl install "$UDID" "$APP"
+          NAME=01-nach-update shot -tab today
+          NAME=02-heute shot -demo -tab today -licht morning
+          NAME=03-koerper shot -demo -tab body -licht day
+          NAME=04-essen shot -demo -tab food -licht day
+          NAME=05-naehrstoffe shot -demo -tab food -naehrstoffe -licht day
+          NAME=06-fitbit shot -demo -tab body -fitbit -licht evening
+          NAME=07-produkt shot -demo -add -licht day
           find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
           ls -la shots
 
