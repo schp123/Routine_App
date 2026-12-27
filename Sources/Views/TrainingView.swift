@@ -25,7 +25,7 @@ struct TrainingView: View {
         } content: {
             week
             planSection
-            historySection
+            if !finished.isEmpty { historySection }
         }
         .sheet(item: $editing) { PlanEditor(plan: $0.plan) }
         .sheet(isPresented: $ai) { PlanAssistant() }
@@ -113,11 +113,19 @@ struct TrainingView: View {
 
     @ViewBuilder private var planSection: some View {
         ForEach(plans) { p in planCard(p) }
-        HStack(spacing: 8) {
-            Button("Plan erstellen") { editing = PlanStart(plan: nil) }.buttonStyle(OutlineButton())
-            Button("KI-Vorschlag") { ai = true }.buttonStyle(OutlineButton())
+        if plans.isEmpty {
+            // „Plan erstellen“ ist hier schon die Hauptaktion im Kopfbereich.
+            HStack(spacing: 8) {
+                Button("KI-Vorschlag") { ai = true }.buttonStyle(OutlineButton())
+                if session.workout == nil { Button("Ohne Plan starten") { start(nil) }.buttonStyle(OutlineButton()) }
+            }
+        } else {
+            HStack(spacing: 8) {
+                Button("Plan erstellen") { editing = PlanStart(plan: nil) }.buttonStyle(OutlineButton())
+                Button("KI-Vorschlag") { ai = true }.buttonStyle(OutlineButton())
+            }
+            if session.workout == nil { Button("Ohne Plan starten") { start(nil) }.buttonStyle(OutlineButton()) }
         }
-        if session.workout == nil { Button("Ohne Plan trainieren") { start(nil) }.buttonStyle(OutlineButton()) }
     }
 
     private func planCard(_ p: Plan) -> some View {
@@ -145,7 +153,6 @@ struct TrainingView: View {
     private var historySection: some View {
         Card {
             CardTitle("Verlauf")
-            if finished.isEmpty { Text("Hier stehen deine abgeschlossenen Trainings.").foregroundStyle(T.muted) }
             ForEach(finished.prefix(60)) { w in
                 Button { detail = w } label: {
                     VStack(alignment: .leading, spacing: 4) {
