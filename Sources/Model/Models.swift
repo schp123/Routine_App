@@ -65,6 +65,12 @@ final class Item {
     var endDate: Date?
     var photoFile: String?
     var order: Int = 0
+    /// Nährstoffe pro Einnahme (nur NEMs), als JSON
+    var microsData: Data?
+    var micros: [String: Double] {
+        get { microsData.flatMap { try? JSONDecoder().decode([String: Double].self, from: $0) } ?? [:] }
+        set { microsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
 
     init(name: String, detail: String = "", kind: Kind, slots: [Slot], weekdays: [Int] = [], start: Date = .now, order: Int = 0) {
         self.name = name
@@ -134,8 +140,13 @@ struct Food: Codable, Identifiable, Equatable {
     var acrolein: Bool?
     var addedSugar: Double?   // je 100 g
     var processed: Bool?
+    /// Mikronährstoffe je 100 g, Schlüssel siehe Nutrient.id
+    var micros: [String: Double]?
+    /// Für welchen Namen die Werte gelten. Wird das Lebensmittel umbenannt, werden sie neu ermittelt.
+    var microName: String?
+    var validMicros: [String: Double]? { microName == name ? micros : nil }
 
-    enum CodingKeys: String, CodingKey { case name, grams, kcal, protein, carbs, fat, nitrosamines, acrolein, addedSugar, processed }
+    enum CodingKeys: String, CodingKey { case name, grams, kcal, protein, carbs, fat, nitrosamines, acrolein, addedSugar, processed, micros, microName }
 }
 
 struct Macros: Equatable {
