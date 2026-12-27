@@ -96,8 +96,8 @@ final class VitalsStore: ObservableObject {
             predicate: .quantitySample(type: HKQuantityType(id), predicate: HKQuery.predicateForSamples(withStart: from, end: nil)),
             options: opt, anchorDate: from, intervalComponents: DateComponents(day: 1))
         guard let r = try? await q.result(for: store) else { return }
-        r.enumerateStatistics(from: from, to: .now) { s, _ in
-            guard let v = (opt == .cumulativeSum ? s.sumQuantity() : s.averageQuantity())?.doubleValue(for: unit), v > 0 else { return }
+        for s in r.statistics() {
+            guard let v = (opt == .cumulativeSum ? s.sumQuantity() : s.averageQuantity())?.doubleValue(for: unit), v > 0 else { continue }
             out[s.startDate.dayKey, default: DayVitals()][keyPath: path] = id == .oxygenSaturation ? v * 100 : v
         }
     }
