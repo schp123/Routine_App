@@ -17,12 +17,12 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "1.17",
-          "buildVersion": "17",
-          "date": "2026-12-26T21:05:16Z",
-          "localizedDescription": "Mahlzeiten einsprechen. Gesichtsbereich entfernt.",
-          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-17/Routine.ipa",
-          "size": 1312455,
+          "version": "1.18",
+          "buildVersion": "18",
+          "date": "2026-12-27T20:31:33Z",
+          "localizedDescription": "Neues Design: Licht nach Tageszeit, Glas-Ebenen, großer Kopfbereich, klare Hierarchie.",
+          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-18/Routine.ipa",
+          "size": 1403916,
           "minOSVersion": "17.0"
         }
       ],
