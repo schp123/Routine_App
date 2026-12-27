@@ -17,12 +17,12 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "1.19",
-          "buildVersion": "19",
-          "date": "2026-12-27T21:10:48Z",
-          "localizedDescription": "Training ohne Plan aufgeräumt: kein doppelter Knopf mehr.",
-          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-19/Routine.ipa",
-          "size": 1405593,
+          "version": "1.20",
+          "buildVersion": "20",
+          "date": "2026-12-27T23:06:22Z",
+          "localizedDescription": "Neu: Mikronährstoffe, Schritte, Schlaf, HRV, Belastung, Fitbit und KI-Coach.",
+          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-20/Routine.ipa",
+          "size": 1812899,
           "minOSVersion": "17.0"
         }
       ],
