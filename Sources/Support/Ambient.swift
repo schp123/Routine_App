@@ -20,7 +20,7 @@ enum Daylight: String, CaseIterable {
         switch self {
         case .morning: ("#B9D3E4", "#F3E0D6", "#E3D3CB", "#E4E6E8")
         case .day: ("#A9CBE0", "#DCE9EC", "#CBDADD", "#DDE7EA")
-        case .evening: ("#B7A9CF", "#F2C3A6", "#D9AE9C", "#E6D3D0")
+        case .evening: ("#A9B2C6", "#EFCDB8", "#D8B7A6", "#E6D9D3")
         case .night: ("#9AA9CC", "#C6C6DE", "#A9ACCB", "#CDD0E1")
         }
     }
@@ -32,7 +32,7 @@ enum Daylight: String, CaseIterable {
         switch self {
         case .morning: Color(hex: "#FFF3DE")
         case .day: .white
-        case .evening: Color(hex: "#FFDDAE")
+        case .evening: Color(hex: "#FFE2BC")
         case .night: Color(hex: "#E4EAFF")
         }
     }
@@ -118,6 +118,8 @@ struct Room: View {
 /// Stellt einen Gegenstand auf den Boden: mit Kontaktschatten und einem Schlagschatten in Lichtrichtung.
 struct Standing<Content: View>: View {
     let height: CGFloat
+    /// Leerraum unter dem Gegenstand, als Anteil der Höhe
+    var foot: CGFloat = 0
     @ViewBuilder let content: Content
     @Environment(\.daylight) private var light
 
@@ -125,7 +127,7 @@ struct Standing<Content: View>: View {
         content.frame(height: height)
             .background {
                 GeometryReader { g in
-                    let h = g.size.height, k = light.slant
+                    let h = g.size.height * (1 - foot), k = light.slant
                     content.frame(height: height)
                         .brightness(-1).opacity(0.2)
                         // spiegelt nach vorn auf den Boden, gestaucht und schräg
@@ -137,6 +139,15 @@ struct Standing<Content: View>: View {
                 .allowsHitTesting(false)
             }
             .accessibilityHidden(true)
+    }
+}
+
+/// Weicher Auslauf hinter schwebenden Leisten, damit darunter kein Text stört.
+struct BottomFade: View {
+    @Environment(\.daylight) private var light
+    var body: some View {
+        LinearGradient(stops: [.init(color: light.page.opacity(0), location: 0), .init(color: light.page.opacity(0.88), location: 0.56), .init(color: light.page, location: 1)], startPoint: .top, endPoint: .bottom)
+            .padding(.top, -24).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

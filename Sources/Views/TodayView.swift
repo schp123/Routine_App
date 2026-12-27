@@ -79,16 +79,18 @@ struct TodayView: View {
             Text(up.map { [$0.item.detail, $0.slot.title.lowercased()].filter { !$0.isEmpty }.joined(separator: ", ") }
                  ?? (due.isEmpty ? "Fotografiere dein erstes Produkt, dann steht es hier." : "\(done.count) von \(due.count) abgehakt"))
                 .font(T.font(16)).padding(.top, 8)
+            if up != nil {
+                HStack(spacing: 16) {
+                    ProgressBar(value: Double(done.count) / Double(max(due.count, 1))).frame(width: 128)
+                    Text("\(done.count) von \(due.count)").font(T.font(14, .medium))
+                }
+                .padding(.top, 24)
+                .accessibilityElement(children: .combine)
+            }
             Spacer(minLength: 16)
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 16) {
                     if let up {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("\(done.count) von \(due.count)").font(T.font(14, .medium))
-                            ProgressBar(value: Double(done.count) / Double(max(due.count, 1)))
-                        }
-                        .frame(width: 128)
-                        .accessibilityElement(children: .combine)
                         Button(action(up)) { tap(up, done: false) }.buttonStyle(PrimaryButton(wide: false))
                     } else if due.isEmpty {
                         Button("Produkt hinzufügen", action: add).buttonStyle(PrimaryButton(wide: false))

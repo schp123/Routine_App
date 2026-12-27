@@ -69,7 +69,7 @@ struct FoodView: View {
                 HStack(alignment: .bottom) {
                     Button("Mahlzeit erfassen") { editor = MealStart(title: suggestion, day: day) }.buttonStyle(PrimaryButton(wide: false)).fixedSize()
                     Spacer(minLength: 0)
-                    Standing(height: 184) { ActivitySymbol(kind: .meal) }.padding(.bottom, 24)
+                    Standing(height: 184, foot: 0.025) { ActivitySymbol(kind: .meal) }.padding(.bottom, 24)
                 }
             }
         }

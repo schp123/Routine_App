@@ -31,7 +31,8 @@ struct WorkoutView: View {
                 .padding(.horizontal, 16).padding(.vertical, 16)
             }
             .scrollDismissesKeyboard(.interactively)
-            if let end = session.restEnd { RestBar(end: end) }
+            .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .bottom, spacing: 0) { if let end = session.restEnd { RestBar(end: end).background { BottomFade() } } }
         }
         .background { AmbientPage() }
         .foregroundStyle(T.ink).tint(T.ink).font(T.font(16))

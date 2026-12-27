@@ -162,7 +162,7 @@ struct SheetFrame<Content: View, Footer: View>: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Ohne Fußbereich nichts einfügen: Ein leerer Bereich mit Hintergrund würde das ganze Fenster überdecken.
             if Footer.self != EmptyView.self {
-                footer.padding(8).glassCapsule().padding(.horizontal, 16).padding(.bottom, 8)
+                footer.padding(8).glassCapsule().padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 8).background { BottomFade() }
             }
         }
         .scrollIndicators(.hidden)

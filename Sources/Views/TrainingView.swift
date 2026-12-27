@@ -70,16 +70,14 @@ struct TrainingView: View {
                     if running != nil {
                         Button("Weiter trainieren", action: openWorkout).buttonStyle(PrimaryButton(wide: false))
                     } else if let p, !list.isEmpty {
-                        Button("Ohne Plan") { start(nil) }.font(T.font(14, .medium)).padding(.horizontal, 24).frame(minHeight: 48)
                         Button("Starten") { start(p) }.buttonStyle(PrimaryButton(wide: false))
                     } else {
-                        Button("Ohne Plan starten") { start(nil) }.font(T.font(14, .medium)).padding(.horizontal, 24).frame(minHeight: 48)
                         Button("Plan erstellen") { editing = PlanStart(plan: nil) }.buttonStyle(PrimaryButton(wide: false))
                     }
                 }
                 .fixedSize()
                 Spacer(minLength: 0)
-                Standing(height: 184) { GearSymbol(spec: list.first?.gear ?? GearSpec(shape: .rack)) }.padding(.bottom, 24)
+                Standing(height: 200, foot: 0.06) { GearSymbol(spec: list.first?.gear ?? GearSpec(shape: .rack)) }.padding(.bottom, 24)
             }
         }
     }
@@ -119,6 +117,7 @@ struct TrainingView: View {
             Button("Plan erstellen") { editing = PlanStart(plan: nil) }.buttonStyle(OutlineButton())
             Button("KI-Vorschlag") { ai = true }.buttonStyle(OutlineButton())
         }
+        if session.workout == nil { Button("Ohne Plan trainieren") { start(nil) }.buttonStyle(OutlineButton()) }
     }
 
     private func planCard(_ p: Plan) -> some View {
@@ -328,6 +327,7 @@ struct ExerciseEditor: View {
                         if busy { ProgressView() } else { GearSymbol(spec: gear).padding(16) }
                     }
                     .frame(height: 168)
+                    .rounded()
                 }
                 PhotoSource(cameraTitle: photo == nil ? "Gerät fotografieren" : "Neu fotografieren") { img in
                     photo = img

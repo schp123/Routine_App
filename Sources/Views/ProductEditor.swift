@@ -86,7 +86,7 @@ struct ProductEditor: View {
                         T.tile
                         if busy { ProgressView() } else { PackSymbol(spec: symbol).padding(.vertical, 16) }
                     }
-                    .frame(height: 184)
+                    .frame(height: 184).rounded()
                     Text(busy ? "KI liest das Etikett" : "Symbol in der App").font(T.font(12)).foregroundStyle(T.muted)
                 }
             }

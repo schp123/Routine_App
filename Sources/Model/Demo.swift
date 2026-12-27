@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import SwiftData
 
 /// Beispieldaten, nur für den Simulator-Test (Startargument -demo).
@@ -36,7 +36,25 @@ enum Demo {
         ctx.insert(Shot(date: Date().adding(days: -70), kind: .mirror, file: "demo-c"))
         ctx.insert(Shot(date: .now, kind: .mirror, file: "demo-d"))
         training(ctx)
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-foto") { lunch.photoFile = try? PhotoStore.save(plate()) }
+        if args.contains("-fertig") {
+            let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? []
+            for d in RoutineLogic.due(items, on: .now) { ctx.insert(Check(itemID: d.item.id, slot: d.slot, day: .now)) }
+        }
         try? ctx.save()
+    }
+
+    /// Gezeichneter Teller als Platzhalter für ein echtes Foto.
+    private static func plate() -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1200)).image { c in
+            func fill(_ hex: String, _ r: CGRect, oval: Bool = true) { UIColor(Color(hex: hex)).setFill(); if oval { c.cgContext.fillEllipse(in: r) } else { c.fill(r) } }
+            fill("#6B4F3A", CGRect(x: 0, y: 0, width: 900, height: 1200), oval: false)
+            fill("#F4F1EA", CGRect(x: 90, y: 240, width: 720, height: 720))
+            fill("#C98B4E", CGRect(x: 220, y: 380, width: 280, height: 200))
+            fill("#FBF6E6", CGRect(x: 400, y: 540, width: 280, height: 260))
+            fill("#5E7A44", CGRect(x: 250, y: 600, width: 170, height: 170))
+        }
     }
 
     private static func training(_ ctx: ModelContext) {

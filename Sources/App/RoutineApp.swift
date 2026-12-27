@@ -96,6 +96,7 @@ struct RootView: View {
             .glassCapsule()
         }
         .padding(.horizontal, 16).padding(.top, 8)
+        .background { BottomFade() }
     }
 
     private func tabButton(_ title: String, _ t: Tab) -> some View {

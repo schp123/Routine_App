@@ -105,7 +105,7 @@ extension GraphicsContext {
     mutating func shade(_ r: CGRect, from: CGFloat, to: CGFloat) {
         blendMode = .sourceAtop
         fill(Path(r), with: .linearGradient(Gradient(stops: [
-            .init(color: .white.opacity(0.16), location: 0), .init(color: .white.opacity(0.28), location: 0.18),
+            .init(color: .white.opacity(0.04), location: 0), .init(color: .white.opacity(0.1), location: 0.18),
             .init(color: .black.opacity(0), location: 0.45), .init(color: .black.opacity(0.2), location: 1)]),
             startPoint: CGPoint(x: from, y: 0), endPoint: CGPoint(x: to, y: 0)))
     }
