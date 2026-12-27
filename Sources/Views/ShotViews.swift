@@ -18,17 +18,17 @@ struct ShotCompare: View {
     }
 
     private func side(_ s: Shot?, _ id: Binding<String?>) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             PhotoBox(file: s?.file).aspectRatio(3 / 4, contentMode: .fit)
                 .accessibilityLabel(s.map { "Foto vom \(Fmt.long($0.date))" } ?? "Kein Foto")
             Menu {
                 ForEach(shots.reversed()) { x in Button(Fmt.long(x.date)) { id.wrappedValue = x.id } }
             } label: {
-                HStack(spacing: 5) {
-                    Text(s.map { Fmt.long($0.date) } ?? "–").font(T.font(13, .semibold))
+                HStack(spacing: 4) {
+                    Text(s.map { Fmt.long($0.date) } ?? "–").font(T.font(14, .semibold))
                     Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
                 }
-                .foregroundStyle(T.ink).frame(minHeight: 36)
+                .foregroundStyle(T.ink).frame(minHeight: 40)
             }
             if let s, !caption(s).isEmpty { Text(caption(s)).font(T.font(12)).foregroundStyle(T.muted) }
         }
@@ -42,14 +42,14 @@ struct ShotStrip: View {
     @State private var doomed: Shot?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             SectionTitle("Alle Fotos")
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     ForEach(shots.reversed()) { s in
                         VStack(alignment: .leading, spacing: 4) {
                             PhotoBox(file: s.file).frame(width: 72, height: 96)
-                            Text(Fmt.short(s.date)).font(T.font(11)).foregroundStyle(T.muted)
+                            Text(Fmt.short(s.date)).font(T.font(12)).foregroundStyle(T.muted)
                         }
                         .contextMenu { Button("Löschen", systemImage: "trash", role: .destructive) { doomed = s } }
                         .accessibilityElement(children: .combine)

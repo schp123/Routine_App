@@ -18,24 +18,14 @@ struct TrainingView: View {
     private var finished: [Workout] { workouts.filter { $0.end != nil } }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                HStack {
-                    Headline("Training")
-                    Spacer()
-                    Button("Übungen") { library = true }.font(T.font(14)).underline().frame(minHeight: 44)
-                }
-                if session.workout == nil {
-                    Button(plans.isEmpty ? "Freies Training starten" : "Ohne Plan starten") { start(nil) }
-                        .buttonStyle(PrimaryButton())
-                } else {
-                    Button("Zum laufenden Training", action: openWorkout).buttonStyle(PrimaryButton())
-                }
-                week
-                planSection
-                historySection
-            }
-            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
+        HeroPage {
+            hero
+        } backdrop: {
+            Room(ground: 192)
+        } content: {
+            week
+            planSection
+            historySection
         }
         .sheet(item: $editing) { PlanEditor(plan: $0.plan) }
         .sheet(isPresented: $ai) { PlanAssistant() }
@@ -44,6 +34,53 @@ struct TrainingView: View {
         .onAppear {
             if ProcessInfo.processInfo.arguments.contains("-plan"), let p = plans.first { editing = PlanStart(plan: p) }
             if ProcessInfo.processInfo.arguments.contains("-library") { library = true }
+        }
+    }
+
+    /// Heutiger Plan, sonst der nächste nach Wochentag, sonst der erste.
+    private var upcoming: Plan? {
+        let now = Calendar.app.component(.weekday, from: .now)
+        return plans.filter { !$0.weekdays.isEmpty }.min { a, b in
+            func wait(_ p: Plan) -> Int { p.weekdays.map { ($0 - now + 7) % 7 }.min() ?? 7 }
+            return wait(a) < wait(b)
+        } ?? plans.first
+    }
+
+    private var hero: some View {
+        let p = upcoming
+        let list = (p?.entries ?? []).compactMap { e in exercises.first { $0.id == e.exerciseID } }
+        let today = p?.weekdays.contains(Calendar.app.component(.weekday, from: .now)) ?? false
+        let running = session.workout
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(running != nil ? "Training läuft" : today ? "Training, heute dran" : "Training").font(T.font(16))
+                Spacer()
+                Button { library = true } label: { Text("Übungen").font(T.font(14, .medium)).padding(.horizontal, 16).frame(minHeight: 48).glassCapsule().contentShape(Capsule()) }
+                    .buttonStyle(.plain)
+            }
+            .padding(.bottom, 24)
+            Text(running?.title ?? p?.name ?? "Dein erster Plan").font(T.font(40, .medium)).tracking(-1.2).lineLimit(2).minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            Text(p == nil ? "Stell ihn selbst zusammen oder lass dir einen Vorschlag machen."
+                 : ["\(list.count) Übungen", today ? "" : Weekdays.text(p?.weekdays ?? [])].filter { !$0.isEmpty }.joined(separator: ", "))
+                .font(T.font(16)).padding(.top, 8)
+            Spacer(minLength: 16)
+            HStack(alignment: .bottom, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if running != nil {
+                        Button("Weiter trainieren", action: openWorkout).buttonStyle(PrimaryButton(wide: false))
+                    } else if let p, !list.isEmpty {
+                        Button("Ohne Plan") { start(nil) }.font(T.font(14, .medium)).padding(.horizontal, 24).frame(minHeight: 48)
+                        Button("Starten") { start(p) }.buttonStyle(PrimaryButton(wide: false))
+                    } else {
+                        Button("Ohne Plan starten") { start(nil) }.font(T.font(14, .medium)).padding(.horizontal, 24).frame(minHeight: 48)
+                        Button("Plan erstellen") { editing = PlanStart(plan: nil) }.buttonStyle(PrimaryButton(wide: false))
+                    }
+                }
+                .fixedSize()
+                Spacer(minLength: 0)
+                Standing(height: 184) { GearSymbol(spec: list.first?.gear ?? GearSpec(shape: .rack)) }.padding(.bottom, 24)
+            }
         }
     }
 
@@ -56,32 +93,31 @@ struct TrainingView: View {
         let monday = Calendar.app.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
         let list = finished.filter { $0.start >= monday }
         if !finished.isEmpty {
-            HStack(alignment: .top) {
-                fact("\(list.count)", "Trainings diese Woche")
-                fact("\(list.reduce(0) { $0 + $1.doneSets })", "Sätze")
-                fact("\(Fmt.int(list.reduce(0) { $0 + $1.volume })) kg", "bewegt")
+            Card {
+                CardTitle("Diese Woche")
+                HStack(alignment: .top) {
+                    fact("\(list.count)", "Trainings")
+                    fact("\(list.reduce(0) { $0 + $1.doneSets })", "Sätze")
+                    fact("\(Fmt.int(list.reduce(0) { $0 + $1.volume })) kg", "bewegt")
+                }
             }
         }
     }
 
     private func fact(_ a: String, _ b: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(a).font(T.font(22, .medium)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(a).font(T.font(24, .medium)).lineLimit(1).minimumScaleFactor(0.6)
             Text(b).font(T.font(12)).foregroundStyle(T.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
-    private var planSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionTitle("Deine Pläne")
-            if plans.isEmpty { Text("Noch kein Plan. Stell ihn selbst zusammen oder lass dir einen Vorschlag machen.").foregroundStyle(T.muted) }
-            ForEach(plans) { p in planCard(p) }
-            HStack(spacing: 8) {
-                Button("Plan erstellen") { editing = PlanStart(plan: nil) }.buttonStyle(OutlineButton())
-                Button("KI-Vorschlag") { ai = true }.buttonStyle(OutlineButton())
-            }
+    @ViewBuilder private var planSection: some View {
+        ForEach(plans) { p in planCard(p) }
+        HStack(spacing: 8) {
+            Button("Plan erstellen") { editing = PlanStart(plan: nil) }.buttonStyle(OutlineButton())
+            Button("KI-Vorschlag") { ai = true }.buttonStyle(OutlineButton())
         }
     }
 
@@ -89,37 +125,35 @@ struct TrainingView: View {
         let list = p.entries.compactMap { e in exercises.first { $0.id == e.exerciseID } }
         let today = p.weekdays.contains(Calendar.app.component(.weekday, from: .now))
         let last = finished.first { $0.planID == p.id }
-        return VStack(alignment: .leading, spacing: 12) {
+        return Card {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(p.name).font(T.font(18, .medium))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(p.name).font(T.font(20, .medium)).tracking(-0.2)
                     Text([today ? "Heute dran" : Weekdays.text(p.weekdays), last.map { "zuletzt \(Fmt.short($0.start))" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
-                        .font(T.font(13, today ? .semibold : .regular)).foregroundStyle(today ? T.ink : T.muted)
+                        .font(T.font(14, today ? .semibold : .regular)).foregroundStyle(today ? T.ink : T.muted)
                 }
                 Spacer()
-                Button("Bearbeiten") { editing = PlanStart(plan: p) }.font(T.font(13)).underline().frame(minHeight: 44)
+                Button("Bearbeiten") { editing = PlanStart(plan: p) }.font(T.font(14)).underline().frame(minHeight: 48)
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) { ForEach(Array(list.enumerated()), id: \.offset) { _, e in GearSymbol(spec: e.gear).padding(6).frame(width: 48, height: 48).background(.white) } }
+                HStack(spacing: 8) { ForEach(Array(list.enumerated()), id: \.offset) { _, e in GearTile(spec: e.gear, side: 48) } }
             }
-            Text(list.map(\.name).joined(separator: ", ")).font(T.font(13)).foregroundStyle(T.muted)
-            Button("Training starten") { start(p) }.buttonStyle(PrimaryButton()).disabled(session.workout != nil || list.isEmpty)
+            Text(list.map(\.name).joined(separator: ", ")).font(T.font(14)).foregroundStyle(T.muted)
+            Button("Starten") { start(p) }.buttonStyle(OutlineButton()).disabled(session.workout != nil || list.isEmpty)
         }
-        .padding(16).background(T.tile)
     }
 
     private var historySection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionTitle("Verlauf").padding(.bottom, 8)
+        Card {
+            CardTitle("Verlauf")
             if finished.isEmpty { Text("Hier stehen deine abgeschlossenen Trainings.").foregroundStyle(T.muted) }
             ForEach(finished.prefix(60)) { w in
                 Button { detail = w } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Hairline().padding(.bottom, 9)
-                        HStack { Text(w.title).font(T.font(15, .medium)); Spacer(); Text(Fmt.long(w.start)).font(T.font(13)).foregroundStyle(T.muted) }
-                        Text("\(w.minutes) Min., \(w.doneSets) Sätze, \(Fmt.int(w.volume)) kg").font(T.font(13)).foregroundStyle(T.muted)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack { Text(w.title).font(T.font(16, .medium)); Spacer(); Text(Fmt.long(w.start)).font(T.font(14)).foregroundStyle(T.muted) }
+                        Text("\(w.minutes) Min., \(w.doneSets) Sätze, \(Fmt.int(w.volume)) kg").font(T.font(14)).foregroundStyle(T.muted)
                     }
-                    .padding(.bottom, 10).contentShape(Rectangle())
+                    .padding(16).frame(maxWidth: .infinity).well().contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -150,25 +184,25 @@ struct WorkoutDetail: View {
             }
             .font(T.font(14))
             if !records.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     SectionTitle(records.count == 1 ? "Neuer Rekord" : "\(records.count) neue Rekorde")
                     ForEach(records) { r in Text("**\(r.exercise)**, \(r.text)").font(T.font(14)) }
                 }
-                .padding(16).background(T.tile)
+                .padding(16).well()
             }
             ForEach(workout.entries) { e in
                 let x = exercises.first { $0.id == e.exerciseID }
-                HStack(alignment: .top, spacing: 14) {
+                HStack(alignment: .top, spacing: 16) {
                     if let x { GearTile(spec: x.gear) }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(e.name).font(T.font(15, .medium))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(e.name).font(T.font(16, .medium))
                         ForEach(Array(e.sets.enumerated()), id: \.element.id) { i, s in
                             Text("\(s.kind.letter.isEmpty ? "\(i + 1)" : s.kind.letter)   \(SetText.make(s, x?.mode ?? .weight))").font(T.font(14)).monospacedDigit()
                         }
                     }
                 }
             }
-            Button("Training löschen", role: .destructive) { confirm = true }.font(T.font(14)).foregroundStyle(Color(hex: "#9A2B1E")).frame(minHeight: 44)
+            Button("Training löschen", role: .destructive) { confirm = true }.font(T.font(14)).foregroundStyle(T.danger).frame(minHeight: 48)
         }
         .confirmationDialog("Training löschen?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) { dismiss(); ctx.delete(workout); try? ctx.save() }
@@ -207,7 +241,7 @@ struct ExerciseLibrary: View {
             LineField(label: "Suchen", text: $search, hint: "Name oder Muskel")
             LazyVStack(alignment: .leading, spacing: 0) {
                 if !mine.isEmpty {
-                    SectionTitle("Deine Übungen").padding(.bottom, 6)
+                    SectionTitle("Deine Übungen").padding(.bottom, 8)
                     ForEach(mine) { e in
                         row(e.name, e.muscle, e.gear) { if let onPick { onPick(e); dismiss() } else { editing = ExerciseStart(exercise: e) } }
                     }
@@ -215,7 +249,7 @@ struct ExerciseLibrary: View {
                 ForEach(Muscle.allCases) { m in
                     let list = rest.filter { $0.muscle == m }
                     if !list.isEmpty {
-                        SectionTitle(m.rawValue).padding(.top, 22).padding(.bottom, 6)
+                        SectionTitle(m.rawValue).padding(.top, 24).padding(.bottom, 8)
                         ForEach(list) { c in
                             row(c.name, c.muscle, GearSpec(shape: c.shape)) { adopt(c) }
                         }
@@ -245,12 +279,12 @@ struct ExerciseLibrary: View {
 
     private func row(_ name: String, _ m: Muscle, _ g: GearSpec, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 14) {
-                GearTile(spec: g, side: 46)
-                VStack(alignment: .leading, spacing: 0) { Text(name).font(T.font(15, .medium)); Text(m.rawValue).font(T.font(13)).foregroundStyle(T.muted) }
+            HStack(spacing: 16) {
+                GearTile(spec: g, side: 48)
+                VStack(alignment: .leading, spacing: 0) { Text(name).font(T.font(16, .medium)); Text(m.rawValue).font(T.font(14)).foregroundStyle(T.muted) }
                 Spacer()
             }
-            .padding(.vertical, 5).contentShape(Rectangle())
+            .padding(.vertical, 4).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -281,26 +315,26 @@ struct ExerciseEditor: View {
     var body: some View {
         SheetFrame(title: exercise == nil ? "Neue Übung" : "Übung") {
             if let exercise { ExerciseProgress(exercise: exercise, workouts: workouts) }
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    T.photo.frame(height: 170)
+                    T.photo.frame(height: 168)
                         .overlay {
                             if let photo { Image(uiImage: photo).resizable().scaledToFill() }
                             else { Text("Foto vom Gerät").font(T.font(14)).foregroundStyle(Color(hex: "#55554F")) }
                         }
-                        .clipped()
+                        .rounded()
                     ZStack {
                         T.tile
-                        if busy { ProgressView() } else { GearSymbol(spec: gear).padding(18) }
+                        if busy { ProgressView() } else { GearSymbol(spec: gear).padding(16) }
                     }
-                    .frame(height: 170)
+                    .frame(height: 168)
                 }
                 PhotoSource(cameraTitle: photo == nil ? "Gerät fotografieren" : "Neu fotografieren") { img in
                     photo = img
                     Task { await read(img) }
                 }
                 .disabled(busy)
-                if busy { Text("KI erkennt das Gerät").font(T.font(13)).foregroundStyle(T.muted) }
+                if busy { Text("KI erkennt das Gerät").font(T.font(14)).foregroundStyle(T.muted) }
                 if !AIConfig.hasKey { Text("Ohne Groq-Key (Einstellungen) wählst du Name und Symbol selbst.").font(T.font(12)).foregroundStyle(T.muted) }
                 if let error { ErrorNote(text: error) }
             }
@@ -321,13 +355,13 @@ struct ExerciseEditor: View {
                 SectionTitle("Was wird gezählt")
                 HStack(spacing: 8) { ForEach(ExerciseMode.allCases) { m in ChoiceChip(title: m.title, on: mode == m) { mode = m } } }
             }
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Symbol")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
                     ForEach(GearShape.allCases) { s in
                         Button { gear.shape = s } label: {
-                            GearSymbol(spec: GearSpec(shape: s, frame: gear.frame, pad: gear.pad)).padding(6).background(T.tile)
-                                .overlay(Rectangle().stroke(gear.shape == s ? T.ink : .clear, lineWidth: 2))
+                            GearSymbol(spec: GearSpec(shape: s, frame: gear.frame, pad: gear.pad)).padding(8).well()
+                                .overlay(T.shape(T.inner).strokeBorder(gear.shape == s ? T.ink : .clear, lineWidth: 2))
                         }
                         .buttonStyle(.plain).accessibilityLabel(s.title).accessibilityAddTraits(gear.shape == s ? .isSelected : [])
                     }
@@ -337,7 +371,7 @@ struct ExerciseEditor: View {
             LineField(label: "Einstellung am Gerät", text: $note, hint: "z. B. Sitz 4, Lehne 2")
             if let exercise {
                 Button("Aus der Liste entfernen", role: .destructive) { exercise.archived = true; try? ctx.save(); dismiss() }
-                    .font(T.font(14)).foregroundStyle(Color(hex: "#9A2B1E")).frame(minHeight: 44)
+                    .font(T.font(14)).foregroundStyle(T.danger).frame(minHeight: 48)
             }
         } footer: {
             Button("Speichern", action: save).buttonStyle(PrimaryButton()).disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -348,7 +382,7 @@ struct ExerciseEditor: View {
 
     private func color(_ title: String, _ path: WritableKeyPath<GearSpec, String>) -> some View {
         ColorPicker(selection: Binding(get: { Color(hex: gear[keyPath: path]) }, set: { gear[keyPath: path] = $0.hexString }), supportsOpacity: false) {
-            Text(title).font(T.font(13))
+            Text(title).font(T.font(14))
         }
     }
 
@@ -407,7 +441,7 @@ struct ExerciseProgress: View {
             return Point(id: w.id, date: w.start, value: score(best), best: best)
         }
         if let top = points.max(by: { $0.value < $1.value }), let last = points.last {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .top) {
                     cell(SetText.make(top.best, exercise.mode), "Bester Satz")
                     if exercise.mode == .weight { cell("\(Fmt.one(top.value)) kg", "Geschätztes Maximum") }
@@ -420,7 +454,7 @@ struct ExerciseProgress: View {
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
                     .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(Fmt.de)) } }
-                    .frame(height: 130)
+                    .frame(height: 128)
                     .accessibilityLabel("Verlauf von \(exercise.name)")
                 }
             }
@@ -456,7 +490,7 @@ struct PlanEditor: View {
             LineField(label: "Name", text: $name, hint: "z. B. Unterkörper")
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Trainingstage")
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     ForEach(Weekdays.all, id: \.0) { d in
                         ChoiceChip(title: d.1, on: days.contains(d.0)) { if days.contains(d.0) { days.remove(d.0) } else { days.insert(d.0) } }
                     }
@@ -468,7 +502,7 @@ struct PlanEditor: View {
                 Button("Übung hinzufügen") { picking = true }.buttonStyle(OutlineButton()).padding(.top, 8)
             }
             if plan != nil {
-                Button("Plan löschen", role: .destructive) { confirm = true }.font(T.font(14)).foregroundStyle(Color(hex: "#9A2B1E")).frame(minHeight: 44)
+                Button("Plan löschen", role: .destructive) { confirm = true }.font(T.font(14)).foregroundStyle(T.danger).frame(minHeight: 48)
             }
         } footer: {
             Button("Plan speichern", action: save).buttonStyle(PrimaryButton())
@@ -496,18 +530,18 @@ struct PlanEditor: View {
         let step = time ? 15 : 1
         return VStack(alignment: .leading, spacing: 8) {
             Hairline()
-            HStack(spacing: 12) {
-                if let x { GearTile(spec: x.gear, side: 44) }
-                Text(x?.name ?? "Gelöschte Übung").font(T.font(15, .medium))
+            HStack(spacing: 16) {
+                if let x { GearTile(spec: x.gear, side: 48) }
+                Text(x?.name ?? "Gelöschte Übung").font(T.font(16, .medium))
                 Spacer()
                 Menu {
                     if i > 0 { Button("Nach oben", systemImage: "arrow.up") { entries.swapAt(i, i - 1) } }
                     if i < entries.count - 1 { Button("Nach unten", systemImage: "arrow.down") { entries.swapAt(i, i + 1) } }
                     Button("Entfernen", systemImage: "trash", role: .destructive) { let id = e.wrappedValue.id; entries.removeAll { $0.id == id } }
-                } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                } label: { Image(systemName: "ellipsis").frame(width: 48, height: 48).contentShape(Rectangle()) }
                 .accessibilityLabel("Optionen für \(x?.name ?? "Übung")")
             }
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 4) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 4) {
                 stepper("Sätze", "\(e.wrappedValue.sets)", down: { e.wrappedValue.sets = max(1, e.wrappedValue.sets - 1) }, up: { e.wrappedValue.sets = min(12, e.wrappedValue.sets + 1) })
                 stepper("Pause", Fmt.clock(e.wrappedValue.rest), down: { e.wrappedValue.rest = max(0, e.wrappedValue.rest - 15) }, up: { e.wrappedValue.rest = min(600, e.wrappedValue.rest + 15) })
                 stepper(time ? "Zeit von" : "Wdh. von", time ? Fmt.clock(e.wrappedValue.low) : "\(e.wrappedValue.low)",
@@ -518,16 +552,16 @@ struct PlanEditor: View {
                         up: { e.wrappedValue.high += step })
             }
         }
-        .padding(.bottom, 10)
+        .padding(.bottom, 8)
     }
 
     private func stepper(_ label: String, _ value: String, down: @escaping () -> Void, up: @escaping () -> Void) -> some View {
         HStack(spacing: 0) {
-            Text(label).font(T.font(13)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
+            Text(label).font(T.font(14)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 2)
-            Button(action: down) { Image(systemName: "minus").font(.system(size: 12)).frame(width: 34, height: 44).contentShape(Rectangle()) }.accessibilityLabel("\(label) weniger")
-            Text(value).font(T.font(15, .medium)).monospacedDigit().frame(minWidth: 34)
-            Button(action: up) { Image(systemName: "plus").font(.system(size: 12)).frame(width: 34, height: 44).contentShape(Rectangle()) }.accessibilityLabel("\(label) mehr")
+            Button(action: down) { Image(systemName: "minus").font(.system(size: 12)).frame(width: 32, height: 48).contentShape(Rectangle()) }.accessibilityLabel("\(label) weniger")
+            Text(value).font(T.font(16, .medium)).monospacedDigit().frame(minWidth: 32)
+            Button(action: up) { Image(systemName: "plus").font(.system(size: 12)).frame(width: 32, height: 48).contentShape(Rectangle()) }.accessibilityLabel("\(label) mehr")
         }
         .buttonStyle(.plain)
     }
@@ -563,7 +597,7 @@ struct PlanAssistant: View {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Was ist dein Ziel?")
                 TextField("z. B. Gesäß aufbauen, dazu Rücken und Arme definieren", text: $wish, axis: .vertical)
-                    .lineLimit(3...6).padding(12).overlay(Rectangle().stroke(Color(hex: "#7A7A76"), lineWidth: 1))
+                    .lineLimit(3...6).padding(16).well()
             }
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Tage pro Woche")
@@ -578,18 +612,18 @@ struct PlanAssistant: View {
             if let error { ErrorNote(text: error) }
             ForEach(drafts) { d in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(d.name).font(T.font(18, .medium))
-                    if !d.weekdays.isEmpty { Text(Weekdays.text(d.weekdays)).font(T.font(13)).foregroundStyle(T.muted) }
+                    Text(d.name).font(T.font(20, .medium))
+                    if !d.weekdays.isEmpty { Text(Weekdays.text(d.weekdays)).font(T.font(14)).foregroundStyle(T.muted) }
                     ForEach(d.entries) { e in
-                        HStack(spacing: 10) {
-                            GearSymbol(spec: GearSpec(shape: known(e.name)?.shape ?? e.shape)).padding(4).frame(width: 36, height: 36).background(.white)
+                        HStack(spacing: 8) {
+                            GearTile(spec: GearSpec(shape: known(e.name)?.shape ?? e.shape), side: 40)
                             Text(e.name).font(T.font(14))
                             Spacer()
                             Text("\(e.sets) × \(e.low == e.high ? "\(e.low)" : "\(e.low)–\(e.high)")\(e.mode == .time ? " Sek." : "")").font(T.font(14)).foregroundStyle(T.muted)
                         }
                     }
                 }
-                .padding(16).background(T.tile)
+                .padding(16).well()
             }
             if !drafts.isEmpty { Text("Nach dem Übernehmen kannst du jeden Plan frei ändern. Bei Schmerzen oder Verletzungen sprich vorher mit Arzt oder Physiotherapie.").font(T.font(12)).foregroundStyle(T.muted) }
         } footer: {

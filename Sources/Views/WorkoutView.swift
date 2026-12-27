@@ -21,20 +21,20 @@ struct WorkoutView: View {
         VStack(spacing: 0) {
             top
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: 16) {
                     if session.entries.isEmpty { Text("Füg deine erste Übung hinzu, dann geht es los.").foregroundStyle(T.muted) }
-                    ForEach($session.entries) { $e in block($e) }
+                    ForEach($session.entries) { $e in block($e).padding(16).glass() }
                     Button("Übung hinzufügen") { replacing = nil; picking = true }.buttonStyle(OutlineButton())
                     Button("Training verwerfen", role: .destructive) { discarding = true }
-                        .font(T.font(14)).foregroundStyle(Color(hex: "#9A2B1E")).frame(maxWidth: .infinity, minHeight: 44)
+                        .font(T.font(14)).foregroundStyle(T.danger).frame(maxWidth: .infinity, minHeight: 48)
                 }
-                .padding(.horizontal, 20).padding(.vertical, 20)
+                .padding(.horizontal, 16).padding(.vertical, 16)
             }
             .scrollDismissesKeyboard(.interactively)
             if let end = session.restEnd { RestBar(end: end) }
         }
-        .background(Color.white.ignoresSafeArea())
-        .foregroundStyle(T.ink).tint(T.ink).font(T.font(15))
+        .background { AmbientPage() }
+        .foregroundStyle(T.ink).tint(T.ink).font(T.font(16))
         .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { focus = nil } } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -62,12 +62,12 @@ struct WorkoutView: View {
     private var open: Int { all.filter { !$0.done }.count }
 
     private var top: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 14) {
-                Button { dismiss() } label: { Image(systemName: "chevron.down").font(.system(size: 17)).frame(width: 40, height: 44, alignment: .leading).contentShape(Rectangle()) }
+        VStack(spacing: 8) {
+            HStack(spacing: 16) {
+                Button { dismiss() } label: { Image(systemName: "chevron.down").font(.system(size: 17)).frame(width: 40, height: 48, alignment: .leading).contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel("Minimieren")
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(session.workout?.title ?? "").font(T.font(17, .medium)).lineLimit(1)
+                    Text(session.workout?.title ?? "").font(T.font(20, .medium)).lineLimit(1)
                     if let w = session.workout {
                         Text(w.start, style: .timer).font(T.font(14)).monospacedDigit().foregroundStyle(T.muted).accessibilityLabel("Trainingsdauer")
                     }
@@ -76,7 +76,7 @@ struct WorkoutView: View {
                 Button("Beenden") { focus = nil; finishing = true }.buttonStyle(SmallButton()).disabled(all.allSatisfy { !$0.done })
                     .opacity(all.allSatisfy { !$0.done } ? 0.35 : 1)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             GeometryReader { g in
                 Rectangle().fill(T.line)
                 Rectangle().fill(T.ink).frame(width: all.isEmpty ? 0 : g.size.width * Double(all.count - open) / Double(all.count))
@@ -94,14 +94,14 @@ struct WorkoutView: View {
         let prev = TrainingStats.previous(v.exerciseID, in: workouts, before: session.workout?.start ?? .now)
         let i = session.entries.firstIndex { $0.id == v.id } ?? 0
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
+            HStack(spacing: 16) {
                 Button { if let x { history = ExerciseStart(exercise: x) } } label: {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 16) {
                         if let x { GearTile(spec: x.gear) }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(v.name).font(T.font(17, .medium)).multilineTextAlignment(.leading)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(v.name).font(T.font(20, .medium)).tracking(-0.2).multilineTextAlignment(.leading)
                             let info = [v.target, x?.note ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
-                            if !info.isEmpty { Text(info).font(T.font(13)).foregroundStyle(T.muted) }
+                            if !info.isEmpty { Text(info).font(T.font(14)).foregroundStyle(T.muted) }
                         }
                     }
                 }
@@ -115,15 +115,15 @@ struct WorkoutView: View {
                     if i < session.entries.count - 1 { Button("Nach unten", systemImage: "arrow.down") { session.entries.swapAt(i, i + 1) } }
                     Button("Übung tauschen", systemImage: "arrow.triangle.2.circlepath") { replacing = v.id; picking = true }
                     Button("Entfernen", systemImage: "trash", role: .destructive) { session.entries.removeAll { $0.id == v.id } }
-                } label: { Image(systemName: "ellipsis").frame(width: 40, height: 44).contentShape(Rectangle()) }
+                } label: { Image(systemName: "ellipsis").frame(width: 40, height: 48).contentShape(Rectangle()) }
                 .accessibilityLabel("Optionen für \(v.name)")
             }
             HStack(spacing: 8) {
-                Text("Satz").frame(width: 38, alignment: .leading)
+                Text("Satz").frame(width: 40, alignment: .leading)
                 Text("Zuletzt").frame(maxWidth: .infinity, alignment: .leading)
-                if mode != .time { Text(mode == .reps ? "+ kg" : "kg").frame(width: 66) }
+                if mode != .time { Text(mode == .reps ? "+ kg" : "kg").frame(width: 64) }
                 Text(mode == .time ? "Min:Sek" : "Wdh.").frame(width: mode == .time ? 92 : 58)
-                Color.clear.frame(width: 44, height: 1)
+                Color.clear.frame(width: 48, height: 1)
             }
             .font(T.font(12)).foregroundStyle(T.muted)
             ForEach(e.sets) { $s in
@@ -138,7 +138,7 @@ struct WorkoutView: View {
                 if let last = e.wrappedValue.sets.last { new.kg = last.kg; new.reps = nil }
                 e.wrappedValue.sets.append(new)
             }
-            .font(T.font(14)).underline().frame(minHeight: 44)
+            .font(T.font(14)).underline().frame(minHeight: 48)
         }
     }
 
@@ -171,28 +171,28 @@ struct SetRow: View {
                 ForEach(SetLog.Kind.allCases) { k in Button(k.title) { set.kind = k } }
                 Button("Satz löschen", systemImage: "trash", role: .destructive, action: onDelete)
             } label: {
-                Text(set.kind.letter.isEmpty ? "\(number)" : set.kind.letter).font(T.font(15, .semibold))
-                    .foregroundStyle(set.kind == .normal ? T.ink : T.amber).frame(width: 38, height: 46, alignment: .leading).contentShape(Rectangle())
+                Text(set.kind.letter.isEmpty ? "\(number)" : set.kind.letter).font(T.font(16, .semibold))
+                    .foregroundStyle(set.kind == .normal ? T.ink : T.amber).frame(width: 40, height: 48, alignment: .leading).contentShape(Rectangle())
             }
             .accessibilityLabel("Satz \(number), \(set.kind.title)")
             Button { if let p = previous { set.kg = p.kg; set.reps = p.reps } } label: {
-                Text(previous.map { SetText.make($0, mode) } ?? "–").font(T.font(13)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading).contentShape(Rectangle())
+                Text(previous.map { SetText.make($0, mode) } ?? "–").font(T.font(14)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityLabel(previous.map { "Zuletzt \(SetText.make($0, mode)), übernehmen" } ?? "Kein letzter Wert")
             if mode != .time {
-                NumberBox(value: $set.kg, hint: (previous?.kg ?? fallback?.kg).map(Fmt.kg) ?? (mode == .reps ? "0" : ""), width: 66, id: set.id.uuidString + "kg", focus: focus, label: "Kilogramm")
+                NumberBox(value: $set.kg, hint: (previous?.kg ?? fallback?.kg).map(Fmt.kg) ?? (mode == .reps ? "0" : ""), width: 64, id: set.id.uuidString + "kg", focus: focus, label: "Kilogramm")
             }
             if mode == .time { TimeBox(seconds: $set.reps, hint: previous?.reps ?? fallback?.reps, id: set.id.uuidString + "t", focus: focus) }
-            else { NumberBox(value: Binding(get: { set.reps.map(Double.init) }, set: { set.reps = $0.map { Int(min(max($0, 0), 9999)) } }), hint: (previous?.reps ?? fallback?.reps).map(String.init) ?? "", width: 58, id: set.id.uuidString + "r", focus: focus, label: "Wiederholungen", decimal: false) }
+            else { NumberBox(value: Binding(get: { set.reps.map(Double.init) }, set: { set.reps = $0.map { Int(min(max($0, 0), 9999)) } }), hint: (previous?.reps ?? fallback?.reps).map(String.init) ?? "", width: 56, id: set.id.uuidString + "r", focus: focus, label: "Wiederholungen", decimal: false) }
             Button(action: toggle) {
                 Image(systemName: "checkmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(set.done ? .white : T.ink)
-                    .frame(width: 44, height: 42).background(set.done ? T.ink : .white).overlay(Rectangle().stroke(set.done ? T.ink : Color(hex: "#7A7A76"), lineWidth: 1))
+                    .frame(width: 48, height: 48).background(Circle().fill(set.done ? T.ink : Color.white.opacity(0.72))).overlay(Circle().strokeBorder(set.done ? T.ink : Color(hex: "#73736F"), lineWidth: 1))
             }
             .buttonStyle(.plain).disabled(!canFinish && !set.done).opacity(canFinish || set.done ? 1 : 0.35)
             .accessibilityLabel("Satz \(number) abhaken").accessibilityAddTraits(set.done ? .isSelected : [])
         }
-        .padding(.horizontal, 8).padding(.vertical, 2).background(set.done ? T.tile : .white).padding(.horizontal, -8)
+        .padding(.horizontal, 8).padding(.vertical, 4).background(T.shape(T.inner).fill(Color.white.opacity(set.done ? 0.56 : 0))).padding(.horizontal, -8)
     }
 
     private var canFinish: Bool { (set.reps ?? previous?.reps ?? fallback?.reps) != nil }
@@ -222,7 +222,7 @@ struct NumberBox: View {
     var body: some View {
         TextField(hint, text: $text)
             .keyboardType(decimal ? .decimalPad : .numberPad).multilineTextAlignment(.center).font(T.font(16, .medium)).monospacedDigit()
-            .frame(width: width, height: 42).background(Color.white).overlay(Rectangle().stroke(Color(hex: "#B9B9B4"), lineWidth: 1))
+            .frame(width: width, height: 48).well(T.small)
             .focused(focus, equals: id).accessibilityLabel(label)
             .onAppear { text = shown }
             .onChange(of: text) { _, t in
@@ -252,14 +252,14 @@ struct TimeBox: View {
                     if let started { Text(started, style: .timer) }
                     else { Text(Fmt.clock(seconds ?? hint ?? 0)).foregroundStyle(seconds == nil ? T.muted : T.ink) }
                 }
-                .font(T.font(15, .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(width: 56, height: 42)
+                .font(T.font(16, .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(width: 56, height: 48)
             }
             Button {
                 if let s = started { seconds = max(1, Int(Date().timeIntervalSince(s))); started = nil } else { started = .now }
-            } label: { Image(systemName: started == nil ? "play.fill" : "stop.fill").font(.system(size: 12)).frame(width: 36, height: 42).contentShape(Rectangle()) }
+            } label: { Image(systemName: started == nil ? "play.fill" : "stop.fill").font(.system(size: 12)).frame(width: 40, height: 48).contentShape(Rectangle()) }
             .buttonStyle(.plain).accessibilityLabel(started == nil ? "Stoppuhr starten" : "Stoppuhr anhalten")
         }
-        .overlay(Rectangle().stroke(Color(hex: "#B9B9B4"), lineWidth: 1))
+        .well()
     }
 }
 
@@ -279,20 +279,20 @@ struct RestBar: View {
             HStack(spacing: 4) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Pause").font(T.font(12)).opacity(0.75)
-                    Text(timerInterval: min(Date.now, end)...end, countsDown: true).font(T.font(26, .medium)).monospacedDigit()
+                    Text(timerInterval: min(Date.now, end)...end, countsDown: true).font(T.font(24, .medium)).monospacedDigit()
                 }
                 Spacer()
                 button("−15") { session.shiftRest(-15) }.accessibilityLabel("15 Sekunden weniger")
                 button("+15") { session.shiftRest(15) }.accessibilityLabel("15 Sekunden mehr")
                 button("Weiter") { session.stopRest() }.accessibilityLabel("Pause überspringen")
             }
-            .padding(.horizontal, 20).padding(.vertical, 8)
+            .padding(.horizontal, 16).padding(.vertical, 8)
         }
-        .foregroundStyle(.white).background(T.ink.ignoresSafeArea())
+        .foregroundStyle(.white).background(T.ink).rounded(T.card).padding(.horizontal, 8).padding(.bottom, 8)
     }
 
     private func button(_ t: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text(t).font(T.font(15, .medium)).padding(.horizontal, 12).frame(minHeight: 46).contentShape(Rectangle()) }.buttonStyle(.plain)
+        Button(action: action) { Text(t).font(T.font(16, .medium)).padding(.horizontal, 16).frame(minHeight: 48).contentShape(Rectangle()) }.buttonStyle(.plain)
     }
 }
 
@@ -308,11 +308,11 @@ struct WorkoutStrip: View {
                     Text(w.start, style: .timer).font(T.font(14)).monospacedDigit()
                     Spacer()
                     if let end = session.restEnd {
-                        HStack(spacing: 5) { Text("Pause"); Text(timerInterval: min(Date.now, end)...end, countsDown: true).monospacedDigit().frame(width: 44, alignment: .trailing) }.font(T.font(14))
+                        HStack(spacing: 4) { Text("Pause"); Text(timerInterval: min(Date.now, end)...end, countsDown: true).monospacedDigit().frame(width: 48, alignment: .trailing) }.font(T.font(14))
                     }
                     Image(systemName: "chevron.up").font(.system(size: 13))
                 }
-                .foregroundStyle(.white).padding(.horizontal, 20).frame(minHeight: 48).background(T.ink).contentShape(Rectangle())
+                .foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 48).background(Capsule().fill(T.ink)).contentShape(Capsule())
             }
             .buttonStyle(.plain).accessibilityHint("Laufendes Training öffnen")
         }

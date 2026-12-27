@@ -76,6 +76,7 @@ struct GearSymbol: View {
             let s = min(size.width, size.height) / 100
             c.translateBy(x: (size.width - 100 * s) / 2, y: (size.height - 100 * s) / 2)
             c.scaleBy(x: s, y: s)
+            c.drawLayer { c in
             for part in spec.shape.drawing.split(separator: ";") {
                 let t = part.split(separator: " ")
                 guard t.count > 2 else { continue }
@@ -96,6 +97,8 @@ struct GearSymbol: View {
                     c.stroke(Path(ellipseIn: CGRect(x: n[1] - n[3], y: n[2] - n[3], width: 2 * n[3], height: 2 * n[3])), with: paint, lineWidth: n[0])
                 default: break
                 }
+            }
+            c.shade(CGRect(x: 0, y: 0, width: 100, height: 100), from: 4, to: 96)
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -119,6 +122,6 @@ struct GearSymbol: View {
 
 struct GearTile: View {
     let spec: GearSpec
-    var side: CGFloat = 52
-    var body: some View { GearSymbol(spec: spec).padding(side * 0.12).frame(width: side, height: side).background(T.tile) }
+    var side: CGFloat = 56
+    var body: some View { GearSymbol(spec: spec).padding(side * 0.12).frame(width: side, height: side).background(T.tile).rounded(T.inner) }
 }

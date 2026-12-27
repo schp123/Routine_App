@@ -72,7 +72,7 @@ struct PhotoBox: View {
                     Text(placeholder).font(T.font(14)).foregroundStyle(Color(hex: "#55554F")).multilineTextAlignment(.center).padding(12)
                 }
             }
-            .clipped()
+            .rounded(T.inner)
             .contentShape(Rectangle())
     }
 }

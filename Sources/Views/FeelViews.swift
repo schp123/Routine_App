@@ -8,9 +8,9 @@ struct FeelRow: View {
 
     var body: some View {
         let meal = feel.mealID.flatMap { id in meals.first { $0.id == id } }
-        HStack(alignment: .top, spacing: 12) {
-            Text(feel.date.formatted(.dateTime.hour().minute().locale(Fmt.de))).foregroundStyle(T.muted).frame(width: 46, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .top, spacing: 16) {
+            Text(feel.date.formatted(.dateTime.hour().minute().locale(Fmt.de))).foregroundStyle(T.muted).frame(width: 48, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(feel.levelTitle).font(T.font(14, .semibold))
                     + Text(meal.map { ", nach: \($0.title)" } ?? (feel.context == .now ? "" : ", \(lower(feel.context.title))"))
                 if !feel.states.isEmpty { Text(feel.states.joined(separator: ", ")).foregroundStyle(T.muted) }
@@ -45,7 +45,7 @@ struct FeelEditor: View {
         SheetFrame(title: "Wie geht es dir?") {
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Insgesamt")
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     ForEach(1...5, id: \.self) { n in ChoiceChip(title: Feel.levels[n - 1], on: level == n) { level = n } }
                 }
             }
@@ -61,7 +61,7 @@ struct FeelEditor: View {
                 }
                 if context == .meal {
                     if todays.isEmpty {
-                        Text("Für diesen Tag ist noch keine Mahlzeit gespeichert.").font(T.font(13)).foregroundStyle(T.muted)
+                        Text("Für diesen Tag ist noch keine Mahlzeit gespeichert.").font(T.font(14)).foregroundStyle(T.muted)
                     } else {
                         Picker("Mahlzeit", selection: $mealID) {
                             ForEach(todays) { m in Text("\(m.title), \(Fmt.time(m.date))").tag(Optional(m.id)) }
@@ -109,7 +109,7 @@ struct FeelHistory: View {
         let patterns = FeelStats.patterns(feels: feels, meals: meals)
         let days = Dictionary(grouping: feels) { $0.date.dayKey }.sorted { $0.key > $1.key }.prefix(60)
         SheetFrame(title: "Befinden") {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Was auffällt")
                 if patterns.isEmpty {
                     Text("Noch keine Muster. Dafür braucht es mindestens vier Einträge nach Mahlzeiten mit demselben Lebensmittel und ein paar andere zum Vergleich.")
@@ -121,10 +121,10 @@ struct FeelHistory: View {
                     Text("Das ist ein Zusammentreffen, kein Beweis für eine Unverträglichkeit.").font(T.font(12)).foregroundStyle(T.muted)
                 }
             }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(T.tile)
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).well()
             if feels.isEmpty { Text("Noch keine Einträge.").foregroundStyle(T.muted) }
             ForEach(Array(days), id: \.key) { d in
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     SectionTitle(Fmt.day(d.value[0].date))
                     ForEach(d.value) { FeelRow(feel: $0) }
                 }
@@ -152,21 +152,22 @@ struct SheetFrame<Content: View, Footer: View>: View {
                 HStack {
                     Headline(title)
                     Spacer()
-                    Button("Schließen") { dismiss() }.font(T.font(14)).underline().frame(minHeight: 44)
+                    GlassIcon(symbol: "xmark", label: "Schließen") { dismiss() }
                 }
                 content
             }
-            .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 24)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // Ohne Fußbereich nichts einfügen: Ein leerer Bereich mit Hintergrund würde das ganze Fenster überdecken.
             if Footer.self != EmptyView.self {
-                footer.padding(.horizontal, 20).padding(.vertical, 10).background(Color.white.ignoresSafeArea())
+                footer.padding(8).glassCapsule().padding(.horizontal, 16).padding(.bottom, 8)
             }
         }
-        .background(Color.white.ignoresSafeArea())
-        .foregroundStyle(T.ink).tint(T.ink).font(T.font(15))
+        .scrollIndicators(.hidden)
+        .background { AmbientPage() }
+        .foregroundStyle(T.ink).tint(T.ink).font(T.font(16))
     }
 }
 

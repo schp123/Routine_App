@@ -1,1 +1,1 @@
-Mahlzeiten einsprechen. Gesichtsbereich entfernt.
+Neues Design: Licht nach Tageszeit, Glas-Ebenen, großer Kopfbereich, klare Hierarchie.

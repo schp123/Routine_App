@@ -20,26 +20,20 @@ struct FoodView: View {
     var body: some View {
         let list = meals.filter { Calendar.app.isDate($0.date, inSameDayAs: day) }
         let sum = list.reduce(Macros()) { $0 + Macros($1.foods) }
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack {
-                    Headline("Essen")
-                    Spacer()
-                    Button("Mahlzeit erfassen") { editor = MealStart(title: suggestion, day: day) }.buttonStyle(SmallButton())
-                }
-                HStack {
-                    Button { day = day.adding(days: -1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Vorheriger Tag")
-                    Spacer()
-                    Text(Calendar.app.isDateInToday(day) ? "Heute" : Fmt.day(day)).font(T.font(14))
-                    Spacer()
-                    Button { day = day.adding(days: 1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
-                        .accessibilityLabel("Nächster Tag").disabled(Calendar.app.isDateInToday(day)).opacity(Calendar.app.isDateInToday(day) ? 0.3 : 1)
-                }
-                MacroRow(macros: sum)
-                if list.isEmpty { Text("Noch nichts erfasst. Mach ein Foto vom Teller oder sag einfach, was du gegessen hast.").foregroundStyle(T.muted) }
-                ForEach(list) { m in row(m) }
-            }
-            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
+        let photo = list.last { $0.photoFile != nil && PhotoStore.load($0.photoFile) != nil }?.photoFile
+        HeroPage {
+            hero(sum, count: list.count, onPhoto: photo != nil)
+        } backdrop: {
+            if let photo, let img = PhotoStore.load(photo) {
+                Color.clear.overlay { Image(uiImage: img).resizable().scaledToFill() }.clipped()
+                    .overlay(alignment: .top) { LinearGradient(colors: [.white.opacity(0.72), .white.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 296) }
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.86), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .accessibilityHidden(true)
+            } else { Room(ground: 192) }
+        } content: {
+            Card { MacroRow(macros: sum, showKcal: false) }
+            if list.isEmpty { Card { Text("Noch nichts erfasst. Mach ein Foto vom Teller oder sag einfach, was du gegessen hast.").font(T.font(16)) } }
+            ForEach(list.reversed()) { m in Card { row(m) } }
         }
         .sheet(item: $editor) { MealEditor(start: $0) }
         .onAppear {
@@ -47,6 +41,38 @@ struct FoodView: View {
             if ProcessInfo.processInfo.arguments.contains("-meal"), let m = meals.first { editor = MealStart(title: m.title, day: m.date, meal: m) }
         }
         .sheet(item: $feelFor) { FeelEditor(day: $0.date, preselected: $0.id) }
+    }
+
+    private func hero(_ sum: Macros, count: Int, onPhoto: Bool) -> some View {
+        let today = Calendar.app.isDateInToday(day)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(today ? "Essen, heute" : "Essen, \(Fmt.long(day))").font(T.font(16)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer()
+                GlassIcon(symbol: "chevron.left", label: "Vorheriger Tag") { day = day.adding(days: -1) }
+                if !today { GlassIcon(symbol: "chevron.right", label: "Nächster Tag") { day = day.adding(days: 1) } }
+            }
+            .padding(.bottom, 24)
+            if onPhoto { Spacer(minLength: 16) }
+            VStack(alignment: .leading, spacing: onPhoto ? 16 : 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(Fmt.int(sum.kcal)).font(T.font(56, .medium)).tracking(-2).contentTransition(.numericText())
+                    Text("kcal").font(T.font(20))
+                }
+                .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                if !onPhoto { Text(count == 1 ? "1 Mahlzeit" : "\(count) Mahlzeiten").font(T.font(16)) }
+                if onPhoto { Button("Mahlzeit erfassen") { editor = MealStart(title: suggestion, day: day) }.buttonStyle(PrimaryButton()) }
+            }
+            .modifier(PhotoPanel(on: onPhoto))
+            if !onPhoto {
+                Spacer(minLength: 16)
+                HStack(alignment: .bottom) {
+                    Button("Mahlzeit erfassen") { editor = MealStart(title: suggestion, day: day) }.buttonStyle(PrimaryButton(wide: false)).fixedSize()
+                    Spacer(minLength: 0)
+                    Standing(height: 184) { ActivitySymbol(kind: .meal) }.padding(.bottom, 24)
+                }
+            }
+        }
     }
 
     private var suggestion: String {
@@ -61,16 +87,15 @@ struct FoodView: View {
     private func row(_ m: Meal) -> some View {
         let x = Macros(m.foods)
         let states = feels.filter { $0.mealID == m.id }
-        return VStack(alignment: .leading, spacing: 10) {
-            Hairline()
+        return VStack(alignment: .leading, spacing: 8) {
             Button { editor = MealStart(title: m.title, day: m.date, meal: m) } label: {
-                HStack(alignment: .top, spacing: 14) {
-                    if m.photoFile != nil { PhotoBox(file: m.photoFile).frame(width: 76, height: 76) }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(m.title).font(T.font(16, .medium))
-                        Text(m.foods.map(\.name).joined(separator: ", ")).font(T.font(13)).foregroundStyle(T.muted).lineLimit(2)
-                        Text("\(Fmt.int(x.kcal)) kcal, \(Fmt.int(x.protein)) g Eiweiß").font(T.font(13))
-                        if let r = m.foods.rating { GradeLabel(rating: r).padding(.top, 3) }
+                HStack(alignment: .top, spacing: 16) {
+                    if m.photoFile != nil { PhotoBox(file: m.photoFile).frame(width: 80, height: 80) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(m.title).font(T.font(20, .medium)).tracking(-0.2)
+                        Text(m.foods.map(\.name).joined(separator: ", ")).font(T.font(14)).foregroundStyle(T.muted).lineLimit(2)
+                        Text("\(Fmt.int(x.kcal)) kcal, \(Fmt.int(x.protein)) g Eiweiß").font(T.font(14))
+                        if let r = m.foods.rating { GradeLabel(rating: r).padding(.top, 4) }
                     }
                     Spacer(minLength: 0)
                 }
@@ -79,28 +104,35 @@ struct FoodView: View {
             .buttonStyle(.plain)
             HStack {
                 if !states.isEmpty {
-                    Text("Danach: " + states.map { ([$0.levelTitle] + $0.states).joined(separator: ", ") }.joined(separator: "; ")).font(T.font(13)).foregroundStyle(T.muted)
+                    Text("Danach: " + states.map { ([$0.levelTitle] + $0.states).joined(separator: ", ") }.joined(separator: "; ")).font(T.font(14)).foregroundStyle(T.muted)
                     Spacer()
                 }
-                Button(states.isEmpty ? "Wie ging es dir danach?" : "Ergänzen") { feelFor = m }.font(T.font(13)).underline().frame(minHeight: 44)
+                Button(states.isEmpty ? "Wie ging es dir danach?" : "Ergänzen") { feelFor = m }.font(T.font(14)).underline().frame(minHeight: 48)
             }
         }
     }
 }
 
+/// Über einem Foto braucht der Text eine Glasfläche, im hellen Raum nicht.
+private struct PhotoPanel: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { if on { content.padding(16).frame(maxWidth: .infinity, alignment: .leading).glass() } else { content } }
+}
+
 struct MacroRow: View {
     let macros: Macros
+    var showKcal = true
     var body: some View {
         HStack(alignment: .top) {
-            cell(Fmt.int(macros.kcal), "kcal")
+            if showKcal { cell(Fmt.int(macros.kcal), "kcal") }
             cell("\(Fmt.int(macros.protein)) g", "Eiweiß")
-            cell("\(Fmt.int(macros.carbs)) g", "Kohlenhydr.")
+            cell("\(Fmt.int(macros.carbs)) g", showKcal ? "Kohlenhydr." : "Kohlenhydrate")
             cell("\(Fmt.int(macros.fat)) g", "Fett")
         }
     }
     private func cell(_ a: String, _ b: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(a).font(T.font(22, .medium)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(a).font(T.font(24, .medium)).lineLimit(1).minimumScaleFactor(0.7)
             Text(b).font(T.font(12)).foregroundStyle(T.muted).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,7 +158,7 @@ struct MealEditor: View {
         SheetFrame(title: start.meal == nil ? "Mahlzeit" : "Bearbeiten") {
             LineField(label: "Name", text: $title)
             if let photo {
-                T.photo.frame(height: 210).overlay { Image(uiImage: photo).resizable().scaledToFill() }.clipped()
+                T.photo.frame(height: 208).overlay { Image(uiImage: photo).resizable().scaledToFill() }.rounded()
             }
             PhotoSource(cameraTitle: photo == nil ? "Teller fotografieren" : "Neu fotografieren") { img in
                 photo = img
@@ -134,7 +166,7 @@ struct MealEditor: View {
                 run { try await Recognize.meal(img, words: w) }
             }
             .disabled(busy || speaking)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle(photo == nil ? "Oder beschreiben" : "Etwas dazu sagen")
                 VoiceButton(title: "Einsprechen", onText: { t in
                     words = trimmed.isEmpty ? t : trimmed + " " + t
@@ -142,12 +174,12 @@ struct MealEditor: View {
                 }, error: $error, active: $speaking)
                 .disabled(busy)
                 TextField("z. B. 2 Eier und eine Scheibe Toast mit Butter", text: $words, axis: .vertical)
-                    .lineLimit(2...6).padding(12).overlay(Rectangle().stroke(Color(hex: "#7A7A76"), lineWidth: 1))
+                    .lineLimit(2...6).padding(16).well()
                     .accessibilityLabel("Beschreibung")
                 Button("Aus Text berechnen", action: describe)
                     .buttonStyle(OutlineButton()).disabled(busy || speaking || trimmed.isEmpty)
             }
-            if busy { HStack(spacing: 10) { ProgressView(); Text("KI schätzt die Mengen").foregroundStyle(T.muted) } }
+            if busy { HStack(spacing: 8) { ProgressView(); Text("KI schätzt die Mengen").foregroundStyle(T.muted) } }
             if let error { ErrorNote(text: error) }
             if !foods.isEmpty {
                 MacroRow(macros: Macros(foods))
@@ -157,16 +189,16 @@ struct MealEditor: View {
                         Text("Nitrosamine und Acrolein sieht man auf keinem Foto. Bewertet wird, ob sie bei dieser Zubereitung typisch sind. Stimmt etwas nicht, tippe auf das Ampelsymbol beim Lebensmittel.")
                             .font(T.font(12)).foregroundStyle(T.muted)
                     }
-                    .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(T.tile)
+                    .padding(16).frame(maxWidth: .infinity, alignment: .leading).well()
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     SectionTitle("Erkannt")
-                    Text("Die Mengen sind geschätzt. Passe sie an, wenn etwas nicht stimmt.").font(T.font(13)).foregroundStyle(T.muted).padding(.bottom, 10)
+                    Text("Die Mengen sind geschätzt. Passe sie an, wenn etwas nicht stimmt.").font(T.font(14)).foregroundStyle(T.muted).padding(.bottom, 8)
                     ForEach($foods) { $f in foodRow($f) }
                 }
             }
             if start.meal != nil {
-                Button("Mahlzeit löschen", role: .destructive) { confirmDelete = true }.font(T.font(14)).foregroundStyle(Color(hex: "#9A2B1E")).frame(minHeight: 44)
+                Button("Mahlzeit löschen", role: .destructive) { confirmDelete = true }.font(T.font(14)).foregroundStyle(T.danger).frame(minHeight: 48)
             }
         } footer: {
             Button("Mahlzeit speichern", action: save).buttonStyle(PrimaryButton())
@@ -203,16 +235,16 @@ struct MealEditor: View {
                     Toggle("Stark verarbeitet", isOn: flag(f.processed))
                 } label: {
                     Image(systemName: f.wrappedValue.rating?.grade.symbol ?? "circle").font(.system(size: 15))
-                        .foregroundStyle(f.wrappedValue.rating?.grade.color ?? T.muted).frame(width: 34, height: 48, alignment: .leading)
+                        .foregroundStyle(f.wrappedValue.rating?.grade.color ?? T.muted).frame(width: 32, height: 48, alignment: .leading)
                 }
                 .accessibilityLabel("Bewertung \(f.wrappedValue.name): \(f.wrappedValue.rating?.grade.title ?? "keine")")
-                TextField("Lebensmittel", text: f.name).font(T.font(15))
-                Button { f.wrappedValue.grams = max(0, f.wrappedValue.grams - 10) } label: { Image(systemName: "minus").frame(width: 44, height: 48) }
+                TextField("Lebensmittel", text: f.name).font(T.font(16))
+                Button { f.wrappedValue.grams = max(0, f.wrappedValue.grams - 10) } label: { Image(systemName: "minus").frame(width: 48, height: 48) }
                     .accessibilityLabel("\(f.wrappedValue.name): weniger")
-                Text("\(Fmt.int(f.wrappedValue.grams)) g").font(T.font(15, .medium)).frame(width: 62)
-                Button { f.wrappedValue.grams += 10 } label: { Image(systemName: "plus").frame(width: 44, height: 48) }
+                Text("\(Fmt.int(f.wrappedValue.grams)) g").font(T.font(16, .medium)).frame(width: 64)
+                Button { f.wrappedValue.grams += 10 } label: { Image(systemName: "plus").frame(width: 48, height: 48) }
                     .accessibilityLabel("\(f.wrappedValue.name): mehr")
-                Button { let id = f.wrappedValue.id; foods.removeAll { $0.id == id } } label: { Image(systemName: "xmark").font(.system(size: 12)).foregroundStyle(T.muted).frame(width: 36, height: 48) }
+                Button { let id = f.wrappedValue.id; foods.removeAll { $0.id == id } } label: { Image(systemName: "xmark").font(.system(size: 12)).foregroundStyle(T.muted).frame(width: 40, height: 48) }
                     .accessibilityLabel("\(f.wrappedValue.name) entfernen")
             }
             .buttonStyle(.plain)

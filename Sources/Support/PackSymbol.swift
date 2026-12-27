@@ -18,7 +18,10 @@ struct PackSymbol: View {
             let s = min(size.width / 72, size.height / 80)
             ctx.translateBy(x: (size.width - 72 * s) / 2, y: size.height - 80 * s)
             ctx.scaleBy(x: s, y: s)
-            draw(&ctx)
+            ctx.drawLayer { layer in
+                draw(&layer)
+                layer.shade(CGRect(x: 0, y: 0, width: 72, height: 80), from: 14, to: 60)
+            }
         }
         .aspectRatio(72 / 80, contentMode: .fit)
         .accessibilityHidden(true)
@@ -97,6 +100,17 @@ struct PackSymbol: View {
     }
 }
 
+extension GraphicsContext {
+    /// Legt Licht (links) und Schatten (rechts) nur auf das bereits Gezeichnete.
+    mutating func shade(_ r: CGRect, from: CGFloat, to: CGFloat) {
+        blendMode = .sourceAtop
+        fill(Path(r), with: .linearGradient(Gradient(stops: [
+            .init(color: .white.opacity(0.16), location: 0), .init(color: .white.opacity(0.28), location: 0.18),
+            .init(color: .black.opacity(0), location: 0.45), .init(color: .black.opacity(0.2), location: 1)]),
+            startPoint: CGPoint(x: from, y: 0), endPoint: CGPoint(x: to, y: 0)))
+    }
+}
+
 /// Symbole für alles, was kein Produkt ist.
 struct ActivitySymbol: View {
     let kind: Kind
@@ -110,6 +124,7 @@ struct ActivitySymbol: View {
             let grey = GraphicsContext.Shading.color(Color(hex: "#C9C9C5"))
             let white = GraphicsContext.Shading.color(.white)
             func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path { Path(CGRect(x: x, y: y, width: w, height: h)) }
+            c.drawLayer { c in
             switch kind {
             case .meal:
                 c.fill(Path(ellipseIn: CGRect(x: 14, y: 38, width: 22, height: 20)), with: .color(Color(hex: "#9AA58B")))
@@ -133,6 +148,8 @@ struct ActivitySymbol: View {
                 c.stroke(f, with: ink, lineWidth: 2)
                 c.fill(Path(ellipseIn: CGRect(x: 30, y: 24, width: 12, height: 13)), with: white)
                 c.fill(Path(roundedRect: CGRect(x: 25, y: 39, width: 22, height: 33), cornerSize: CGSize(width: 9, height: 9)), with: white)
+            }
+            c.shade(CGRect(x: 0, y: 0, width: 72, height: 80), from: 6, to: 66)
             }
         }
         .aspectRatio(72 / 80, contentMode: .fit)

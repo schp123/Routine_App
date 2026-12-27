@@ -21,26 +21,23 @@ struct BodyView: View {
     private var shots: [Shot] { allShots.filter { $0.kindRaw == ShotKind.mirror.rawValue } }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                HStack {
-                    Headline("Körper")
-                    Spacer()
-                    Button("Foto aufnehmen") { camera = true }.buttonStyle(SmallButton())
+        HeroPage {
+            hero
+        } backdrop: {
+            Room(ground: 192)
+        } content: {
+            weight
+            Card {
+                CardTitle("Im Spiegel")
+                if shots.isEmpty {
+                    Text("Noch kein Spiegelfoto. Am besten einmal pro Woche, morgens, gleicher Spiegel und gleiches Licht.").foregroundStyle(T.muted)
+                } else {
+                    ShotCompare(shots: shots, before: shots.first { $0.id == beforeID } ?? shots.first, after: shots.first { $0.id == afterID } ?? shots.last,
+                                beforeID: $beforeID, afterID: $afterID, caption: caption)
                 }
-                weight
-                VStack(alignment: .leading, spacing: 10) {
-                    SectionTitle("Im Spiegel")
-                    if shots.isEmpty {
-                        Text("Noch kein Spiegelfoto. Am besten einmal pro Woche, morgens, gleicher Spiegel und gleiches Licht.").foregroundStyle(T.muted)
-                    } else {
-                        ShotCompare(shots: shots, before: shots.first { $0.id == beforeID } ?? shots.first, after: shots.first { $0.id == afterID } ?? shots.last,
-                                    beforeID: $beforeID, afterID: $afterID, caption: caption)
-                    }
-                }
-                if shots.count > 0 { ShotStrip(shots: shots) }
+                if healthOn == false { Button("Spiegelfoto aufnehmen") { camera = true }.buttonStyle(OutlineButton()) }
             }
-            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
+            if !shots.isEmpty { Card { ShotStrip(shots: shots) } }
         }
         .refreshable { await health.sync(ctx) }
         .fullScreenCover(isPresented: $camera) { ShotCamera() }
@@ -54,27 +51,45 @@ struct BodyView: View {
         return "\(Fmt.one(near.kg)) kg"
     }
 
-    @ViewBuilder private var weight: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if let last = weights.last {
-                HStack(alignment: .lastTextBaseline) {
-                    Text("\(Fmt.one(last.kg)) kg").font(T.font(44, .medium, relativeTo: .largeTitle)).tracking(-1.2).lineLimit(1).minimumScaleFactor(0.6)
-                    Spacer()
-                    Text((last.fromHealth ? "Von der Waage\n" : "Selbst eingetragen\n") + "\(Fmt.short(last.date)), \(Fmt.time(last.date))")
-                        .font(T.font(13)).foregroundStyle(T.muted).multilineTextAlignment(.trailing)
+    private var hero: some View {
+        let last = weights.last
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(last.map { "Körper, \(Calendar.app.isDateInToday($0.date) ? "heute" : Fmt.long($0.date))" } ?? "Körper").font(T.font(16))
+                Spacer()
+                GlassIcon(symbol: "plus.forwardslash.minus", label: "Gewicht selbst eintragen") { manual = true }
+            }
+            .padding(.bottom, 24)
+            if let last {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(Fmt.one(last.kg)).font(T.font(56, .medium)).tracking(-2)
+                    Text("kg").font(T.font(20))
                 }
+                .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                if let first = range.first, first.id != last.id { Text("\(Fmt.delta(last.kg - first.kg)) kg seit \(Fmt.long(first.date))").font(T.font(16)) }
+            } else {
+                Text("Noch kein Gewicht").font(T.font(40, .medium)).tracking(-1.2).accessibilityAddTraits(.isHeader)
+                Text("Stell in der Renpho-App die Weitergabe an Apple Health ein und verbinde sie hier. Danach kommt jede Messung von selbst an.").font(T.font(16)).padding(.top, 8)
+            }
+            // Die Kurve läuft randlos durch den Raum.
+            if range.count > 1 { Curve(values: range.map(\.kg)).padding(.horizontal, -16).frame(maxHeight: .infinity).padding(.vertical, 24) }
+            else { Spacer(minLength: 24) }
+            if healthOn { Button("Spiegelfoto aufnehmen") { camera = true }.buttonStyle(PrimaryButton()) }
+            else { Button("Mit Apple Health verbinden") { Task { await health.connect(ctx) } }.buttonStyle(PrimaryButton()) }
+        }
+    }
+
+    @ViewBuilder private var weight: some View {
+        if let m = health.message { Card { Text(m).font(T.font(14)) } }
+        if let last = weights.last {
+            Card {
+                CardTitle("Verlauf", trailing: last.fromHealth ? "Von der Waage" : "Selbst eingetragen")
                 chart
                 HStack(spacing: 8) {
                     ForEach([(1, "1 Monat"), (3, "3 Monate"), (12, "1 Jahr")], id: \.0) { m in ChoiceChip(title: m.1, on: months == m.0) { months = m.0 } }
                 }
                 facts(last)
-            } else {
-                Text("Noch kein Gewicht").font(T.font(20, .medium))
-                Text("Stell in der Renpho-App die Weitergabe an Apple Health ein und verbinde sie hier. Danach kommt jede Messung von selbst an.").foregroundStyle(T.muted)
             }
-            if !healthOn { Button("Mit Apple Health verbinden") { Task { await health.connect(ctx) } }.buttonStyle(PrimaryButton()) }
-            if let m = health.message { Text(m).font(T.font(13)).foregroundStyle(T.muted) }
-            Button("Gewicht selbst eintragen") { manual = true }.buttonStyle(OutlineButton())
         }
     }
 
@@ -95,8 +110,8 @@ struct BodyView: View {
         .chartYScale(domain: lo...hi)
         .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { AxisGridLine().foregroundStyle(T.line); AxisValueLabel().font(T.font(12)).foregroundStyle(T.muted) } }
         .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(Fmt.de)).font(T.font(12)).foregroundStyle(T.muted) } }
-        .frame(height: 170)
-        .overlay { if list.isEmpty { Text("Keine Messung in diesem Zeitraum").font(T.font(13)).foregroundStyle(T.muted) } }
+        .frame(height: 168)
+        .overlay { if list.isEmpty { Text("Keine Messung in diesem Zeitraum").font(T.font(14)).foregroundStyle(T.muted) } }
     }
 
     private func facts(_ last: Weight) -> some View {
@@ -104,8 +119,7 @@ struct BodyView: View {
         let monday = Calendar.app.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
         let training = items.filter { $0.kind == .training }.map { RoutineLogic.adherence($0, from: monday, to: .now, checks: checks).done }.reduce(0, +)
         let logged = workouts.filter { $0.end != nil && $0.start >= monday }.count
-        return VStack(spacing: 14) {
-            Hairline()
+        return VStack(spacing: 16) {
             HStack(alignment: .top) {
                 if let first { fact("\(Fmt.delta(last.kg - first.kg)) kg", "seit \(Fmt.short(first.date))") }
                 if let f = weights.last(where: { $0.fat != nil })?.fat { fact("\(Fmt.one(f)) %", "Körperfett") }
@@ -116,9 +130,35 @@ struct BodyView: View {
 
     private func fact(_ a: String, _ b: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(a).font(T.font(18, .medium)); Text(b).font(T.font(13)).foregroundStyle(T.muted)
+            Text(a).font(T.font(24, .medium)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.7); Text(b).font(T.font(14)).foregroundStyle(T.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Reine Linie ohne Achsen für den Kopfbereich, mit weichem Schein darunter.
+struct Curve: View {
+    let values: [Double]
+    var body: some View {
+        GeometryReader { g in
+            let lo = values.min() ?? 0, span = max((values.max() ?? 1) - lo, 0.1)
+            let pts = values.enumerated().map { i, v in CGPoint(x: g.size.width * CGFloat(i) / CGFloat(max(values.count - 1, 1)), y: g.size.height * (1 - (v - lo) / span)) }
+            let line = smooth(pts)
+            line.stroke(T.ink.opacity(0.24), style: StrokeStyle(lineWidth: 4, lineCap: .round)).blur(radius: 8).offset(y: 16)
+            line.stroke(T.ink, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func smooth(_ p: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = p.first else { return path }
+        path.move(to: first)
+        for i in 1..<max(p.count, 1) where p.count > 1 {
+            let mid = (p[i - 1].x + p[i].x) / 2
+            path.addCurve(to: p[i], control1: CGPoint(x: mid, y: p[i - 1].y), control2: CGPoint(x: mid, y: p[i].y))
+        }
+        return path
     }
 }
 

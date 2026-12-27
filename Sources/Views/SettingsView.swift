@@ -24,24 +24,24 @@ struct SettingsView: View {
             Hairline()
             reminders
             Hairline()
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Waage")
                 Text(healthOn ? "Mit Apple Health verbunden. Neue Messungen kommen beim Öffnen der App an." : "Die Renpho-App gibt Gewicht und Körperfett an Apple Health weiter, Routine liest sie dort aus.").font(T.font(14)).foregroundStyle(T.muted)
                 Button(healthOn ? "Jetzt abgleichen" : "Mit Apple Health verbinden") { Task { await health.connect(ctx) } }.buttonStyle(OutlineButton())
-                if let m = health.message { Text(m).font(T.font(13)) }
+                if let m = health.message { Text(m).font(T.font(14)) }
             }
             Hairline()
             VStack(alignment: .leading, spacing: 0) {
-                SectionTitle("Alle Einträge").padding(.bottom, 6)
+                SectionTitle("Alle Einträge").padding(.bottom, 8)
                 ForEach(items) { i in
                     Button { editing = i } label: {
-                        HStack(spacing: 12) {
-                            ItemSymbol(item: i).frame(width: 30, height: 34).padding(4).background(T.tile)
+                        HStack(spacing: 16) {
+                            ItemSymbol(item: i).frame(width: 32, height: 32).padding(4).well()
                             Text(i.name)
                             Spacer()
-                            Text(i.endDate == nil ? i.slots.map(\.title).joined(separator: ", ") : "Pausiert").font(T.font(13)).foregroundStyle(T.muted)
+                            Text(i.endDate == nil ? i.slots.map(\.title).joined(separator: ", ") : "Pausiert").font(T.font(14)).foregroundStyle(T.muted)
                         }
-                        .frame(minHeight: 50).contentShape(Rectangle())
+                        .frame(minHeight: 48).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -52,7 +52,7 @@ struct SettingsView: View {
                 Text("Fotos und Einträge liegen nur auf diesem iPhone und, falls eingeschaltet, in deinem iCloud-Backup. An Groq geht nur das Foto, der Text oder die Sprachaufnahme, die du gerade auswerten lässt. Wenn du die App löschst, sind die Daten weg.").font(T.font(14)).foregroundStyle(T.muted)
                 if !faces.isEmpty {
                     Button("\(faces.count) alte Gesichtsfotos löschen", role: .destructive) { confirmFaces = true }
-                        .font(T.font(14)).foregroundStyle(Color(hex: "#9A2B1E")).frame(minHeight: 44)
+                        .font(T.font(14)).foregroundStyle(T.danger).frame(minHeight: 48)
                         .confirmationDialog("Alte Gesichtsfotos endgültig löschen?", isPresented: $confirmFaces, titleVisibility: .visible) {
                             Button("Löschen", role: .destructive) {
                                 faces.forEach { PhotoStore.delete($0.file); ctx.delete($0) }
@@ -71,28 +71,28 @@ struct SettingsView: View {
     private var faces: [Shot] { shots.filter { $0.kindRaw == ShotKind.face.rawValue } }
 
     private var ai: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             SectionTitle("KI (Groq)")
             SecureField("gsk_…", text: $key).font(T.font(16)).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .frame(minHeight: 44).overlay(alignment: .bottom) { Rectangle().fill(Color(hex: "#7A7A76")).frame(height: 1) }
+                .padding(.horizontal, 16).frame(minHeight: 56).well()
                 .accessibilityLabel("Groq-Key")
             Button { Task { await test() } } label: { if testing { ProgressView() } else { Text("Speichern und testen") } }
                 .buttonStyle(OutlineButton()).disabled(testing)
-            if let status { Text(status).font(T.font(13)) }
+            if let status { Text(status).font(T.font(14)) }
             Link("Kostenlosen Key anlegen", destination: URL(string: "https://console.groq.com/keys")!).font(T.font(14)).underline()
             DisclosureGroup("Modelle") {
-                VStack(spacing: 14) {
+                VStack(spacing: 16) {
                     LineField(label: "Für Fotos", text: $vision, hint: AIConfig.defaultVision)
                     LineField(label: "Für Text", text: $textModel, hint: AIConfig.defaultText)
                 }
-                .textInputAutocapitalization(.never).autocorrectionDisabled().padding(.top, 10)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().padding(.top, 8)
             }
             .font(T.font(14))
         }
     }
 
     private var reminders: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             Toggle(isOn: Binding(get: { remindersOn }, set: { on in
                 if on { Task { denied = !(await Reminders.enable()) } } else { Reminders.disable() }
             })) { Text("Erinnerungen").font(T.font(14, .semibold)) }
@@ -101,13 +101,13 @@ struct SettingsView: View {
                 ForEach(Slot.allCases) { s in
                     DatePicker(s.title, selection: time(s), displayedComponents: .hourAndMinute).font(T.font(14)).environment(\.locale, Fmt.de)
                 }
-                Text("Du wirst nur an das erinnert, was noch offen ist.").font(T.font(13)).foregroundStyle(T.muted)
+                Text("Du wirst nur an das erinnert, was noch offen ist.").font(T.font(14)).foregroundStyle(T.muted)
             }
             Toggle(isOn: Binding(get: { askAfterMeal }, set: { on in
                 askAfterMeal = on
                 if on { Task { let ok = await Reminders.allow(); denied = !ok; askAfterMeal = ok } }
             })) {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Nach dem Essen nachfragen").font(T.font(14, .semibold))
                     Text("Eine Stunde nach jeder Mahlzeit: Wie geht es dir?").font(T.font(14)).foregroundStyle(T.muted)
                 }

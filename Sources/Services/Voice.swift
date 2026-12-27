@@ -88,22 +88,22 @@ struct VoiceButton: View {
         Group {
             if let t = voice.started {
                 VStack(spacing: 0) {
-                    HStack(spacing: 14) {
+                    HStack(spacing: 16) {
                         Circle().fill(Color(hex: "#E0564A")).frame(width: 10, height: 10).accessibilityHidden(true)
-                        Text(t, style: .timer).font(T.font(18, .medium)).monospacedDigit()
+                        Text(t, style: .timer).font(T.font(20, .medium)).monospacedDigit()
                         Spacer()
-                        Button("Abbrechen") { voice.cancel(); active = false }.font(T.font(14)).frame(minHeight: 54)
-                        Button("Fertig", action: finish).font(T.font(15, .semibold)).foregroundStyle(T.ink)
-                            .padding(.horizontal, 18).frame(minHeight: 40).background(.white)
+                        Button("Abbrechen") { voice.cancel(); active = false }.font(T.font(14)).frame(minHeight: 56)
+                        Button("Fertig", action: finish).font(T.font(16, .semibold)).foregroundStyle(T.ink)
+                            .padding(.horizontal, 16).frame(minHeight: 40).background(Capsule().fill(.white))
                     }
-                    .buttonStyle(.plain).padding(.horizontal, 14)
+                    .buttonStyle(.plain).padding(.horizontal, 16)
                     GeometryReader { g in Rectangle().fill(T.amber).frame(width: g.size.width * voice.level).animation(.linear(duration: 0.1), value: voice.level) }
                         .frame(height: 4).accessibilityHidden(true)
                 }
-                .foregroundStyle(.white).background(T.ink)
+                .foregroundStyle(.white).background(T.ink).rounded(T.card)
             } else {
                 Button(action: start) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         if writing { ProgressView().tint(.white); Text("Wird aufgeschrieben") }
                         else { Image(systemName: "mic").font(.system(size: 16)); Text(title) }
                     }

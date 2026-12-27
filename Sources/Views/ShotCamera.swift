@@ -92,19 +92,19 @@ struct ShotCamera: View {
     private var previous: UIImage? { PhotoStore.load(shots.first { $0.kindRaw == ShotKind.mirror.rawValue }?.file) }
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             HStack {
                 Text("Spiegelfoto").font(T.font(20, .medium))
                 Spacer()
-                Button("Schließen") { dismiss() }.font(T.font(14)).underline().frame(minHeight: 44)
+                Button("Schließen") { dismiss() }.font(T.font(14)).underline().frame(minHeight: 48)
             }
-            .padding(.horizontal, 20)
-            stage.padding(.horizontal, 20)
+            .padding(.horizontal, 16)
+            stage.padding(.horizontal, 16)
             Text(error ?? (cam.shot == nil ? cam.hint : "Scharf und gut beleuchtet?"))
-                .font(T.font(15)).multilineTextAlignment(.center).frame(minHeight: 42).padding(.horizontal, 20)
+                .font(T.font(16)).multilineTextAlignment(.center).frame(minHeight: 48).padding(.horizontal, 16)
             if let img = cam.shot { confirm(img) } else { controls }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(hex: "#1B1B1A").ignoresSafeArea())
         .foregroundStyle(.white).tint(.white)
@@ -127,7 +127,7 @@ struct ShotCamera: View {
                     Image(uiImage: img).resizable().scaledToFill()
                 } else if cam.denied {
                     Text("Kein Zugriff auf die Kamera. Erlaube ihn in den iPhone-Einstellungen unter „Routine“ oder wähle ein Foto aus der Mediathek.")
-                        .font(T.font(15)).multilineTextAlignment(.center).padding(24)
+                        .font(T.font(16)).multilineTextAlignment(.center).padding(24)
                 } else {
                     CameraPreview(session: cam.session)
                     if ghost, let p = previous {
@@ -141,29 +141,29 @@ struct ShotCamera: View {
     }
 
     private var controls: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             HStack {
-                PhotosPicker(selection: $pick, matching: .images) { Text("Mediathek").font(T.font(14)).frame(width: 96, height: 44) }
+                PhotosPicker(selection: $pick, matching: .images) { Text("Mediathek").font(T.font(14)).frame(width: 96, height: 48) }
                 Spacer()
                 Button(action: release) {
-                    Circle().fill(.white).padding(5).overlay(Circle().stroke(.white, lineWidth: 2)).frame(width: 74, height: 74)
+                    Circle().fill(.white).padding(4).overlay(Circle().stroke(.white, lineWidth: 2)).frame(width: 72, height: 72)
                 }
                 .accessibilityLabel("Auslösen").disabled(!cam.ready || countdown > 0)
                 Spacer()
                 Button(ghost ? "Umriss" : "Letztes Foto") { ghost.toggle() }
-                    .font(T.font(14)).frame(width: 96, height: 44).disabled(previous == nil).opacity(previous == nil ? 0.4 : 1)
+                    .font(T.font(14)).frame(width: 96, height: 48).disabled(previous == nil).opacity(previous == nil ? 0.4 : 1)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
         }
     }
 
     private func confirm(_ img: UIImage) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             Button("Speichern") { save(img) }
-                .font(T.font(16, .medium)).foregroundStyle(T.ink).frame(maxWidth: .infinity, minHeight: 52).background(.white)
-            Button("Neu aufnehmen") { cam.shot = nil }.font(T.font(15)).frame(minHeight: 44)
+                .font(T.font(16, .medium)).foregroundStyle(T.ink).frame(maxWidth: .infinity, minHeight: 56).background(Capsule().fill(.white))
+            Button("Neu aufnehmen") { cam.shot = nil }.font(T.font(16)).frame(minHeight: 48)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
     }
 
     /// Drei Sekunden Vorlauf, damit das Tippen das Bild nicht verwackelt.

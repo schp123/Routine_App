@@ -74,11 +74,11 @@ struct GradeLabel: View {
     let rating: FoodRating
     var showReasons = true
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: rating.grade.symbol).font(.system(size: 13)).foregroundStyle(rating.grade.color)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(rating.grade.title).font(T.font(13, .semibold))
-                if showReasons { ForEach(rating.reasons, id: \.self) { Text($0).font(T.font(13)).foregroundStyle(T.muted) } }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(rating.grade.title).font(T.font(14, .semibold))
+                if showReasons { ForEach(rating.reasons, id: \.self) { Text($0).font(T.font(14)).foregroundStyle(T.muted) } }
             }
         }
         .fixedSize(horizontal: false, vertical: true)

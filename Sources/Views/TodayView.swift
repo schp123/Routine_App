@@ -4,6 +4,7 @@ import SwiftData
 struct TodayView: View {
     let openBody: () -> Void
     let openTraining: () -> Void
+    let add: () -> Void
     @Environment(\.modelContext) private var ctx
     @Query(sort: \Item.order) private var items: [Item]
     @Query private var checks: [Check]
@@ -24,28 +25,24 @@ struct TodayView: View {
     var body: some View {
         let due = RoutineLogic.due(items, on: day)
         let done = Set(due.filter { RoutineLogic.isDone($0, day: day, checks: checks) }.map(\.id))
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header(done.count, due.count)
-                if due.isEmpty {
-                    Text("Für diesen Tag steht nichts an. Mit dem Plus unten fotografierst du dein erstes Produkt.")
-                        .foregroundStyle(T.muted)
-                }
-                ForEach(Slot.allCases) { slot in
-                    let list = due.filter { $0.slot == slot }
-                    if !list.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            SectionTitle(slot.title)
-                            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
-                                ForEach(list) { d in tile(d, done: done.contains(d.id)) }
-                            }
+        HeroPage {
+            hero(due, done)
+        } backdrop: {
+            Room(ground: 192)
+        } content: {
+            ForEach(Slot.allCases) { slot in
+                let list = due.filter { $0.slot == slot }
+                if !list.isEmpty {
+                    Card {
+                        CardTitle(slot.title, trailing: "\(list.filter { done.contains($0.id) }.count) von \(list.count)")
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+                            ForEach(list) { d in tile(d, done: done.contains(d.id)) }
                         }
                     }
                 }
-                feelSection
-                if isToday, let w = weights.first { weightRow(w) }
             }
-            .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
+            feelSection
+            if isToday, let w = weights.first { weightRow(w) }
         }
         .sensoryFeedback(.selection, trigger: done.count)
         .sheet(item: $editing) { ProductEditor(item: $0) }
@@ -57,43 +54,88 @@ struct TodayView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in day = .now }
     }
 
-    private func header(_ done: Int, _ total: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Headline(isToday ? "Heute" : Calendar.app.isDateInYesterday(day) ? "Gestern" : Fmt.long(day))
-                Spacer()
-                arrow("chevron.left", "Vorheriger Tag") { day = day.adding(days: -1) }
-                if !isToday { arrow("chevron.right", "Nächster Tag") { day = day.adding(days: 1) } }
-                arrow("gearshape", "Einstellungen") { settings = true }
-            }
-            HStack {
-                Text(Fmt.day(day)).foregroundStyle(T.muted)
-                Spacer()
-                if total > 0 { Text("\(done) von \(total)") }
-            }
-            .font(T.font(14))
-        }
+    /// Offenes der aktuellen Tageszeit zuerst, dann Liegengebliebenes, dann Späteres.
+    private func next(_ due: [Due], _ done: Set<String>) -> Due? {
+        let open = due.filter { !done.contains($0.id) }
+        let hour = Calendar.app.component(.hour, from: .now)
+        let now: Slot = hour < 11 ? .morning : hour < 17 ? .day : .evening
+        return open.first { $0.slot == now } ?? open.first
     }
 
-    private func arrow(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 16)).frame(width: 40, height: 44).contentShape(Rectangle())
+    private func hero(_ due: [Due], _ done: Set<String>) -> some View {
+        let up = isToday ? next(due, done) : nil
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(isToday ? "Heute, \(Fmt.long(day))" : Fmt.day(day)).font(T.font(16)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer()
+                GlassIcon(symbol: "chevron.left", label: "Vorheriger Tag") { day = day.adding(days: -1) }
+                if !isToday { GlassIcon(symbol: "chevron.right", label: "Nächster Tag") { day = day.adding(days: 1) } }
+                GlassIcon(symbol: "gearshape", label: "Einstellungen") { settings = true }
+            }
+            .padding(.bottom, 24)
+            Text(up?.item.name ?? (due.isEmpty ? "Dein Regal ist leer" : isToday ? "Alles erledigt" : Calendar.app.isDateInYesterday(day) ? "Gestern" : "Rückblick"))
+                .font(T.font(40, .medium)).tracking(-1.2).lineLimit(2).minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            Text(up.map { [$0.item.detail, $0.slot.title.lowercased()].filter { !$0.isEmpty }.joined(separator: ", ") }
+                 ?? (due.isEmpty ? "Fotografiere dein erstes Produkt, dann steht es hier." : "\(done.count) von \(due.count) abgehakt"))
+                .font(T.font(16)).padding(.top, 8)
+            Spacer(minLength: 16)
+            HStack(alignment: .bottom, spacing: 16) {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let up {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("\(done.count) von \(due.count)").font(T.font(14, .medium))
+                            ProgressBar(value: Double(done.count) / Double(max(due.count, 1)))
+                        }
+                        .frame(width: 128)
+                        .accessibilityElement(children: .combine)
+                        Button(action(up)) { tap(up, done: false) }.buttonStyle(PrimaryButton(wide: false))
+                    } else if due.isEmpty {
+                        Button("Produkt hinzufügen", action: add).buttonStyle(PrimaryButton(wide: false))
+                    }
+                }
+                Spacer(minLength: 0)
+                if let up {
+                    Standing(height: 184) { ItemSymbol(item: up.item) }
+                        .id(up.id)
+                        .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
+                        .padding(.bottom, 24)
+                }
+            }
+            if up == nil, !due.isEmpty {
+                // Alles steht wieder im Regal.
+                HStack(alignment: .bottom, spacing: 0) {
+                    ForEach(due.prefix(4)) { d in Standing(height: 104) { ItemSymbol(item: d.item) }.frame(maxWidth: .infinity) }
+                }
+                .padding(.bottom, 32)
+            }
         }
-        .buttonStyle(.plain).accessibilityLabel(label)
+        .animation(.snappy(duration: 0.4), value: up?.id)
+    }
+
+    private func action(_ d: Due) -> String {
+        switch d.item.kind {
+        case .meal: "Erfassen"
+        case .training: "Zum Training"
+        case .mirrorPhoto: "Foto machen"
+        default: "Erledigt"
+        }
     }
 
     private func tile(_ d: Due, done: Bool) -> some View {
         Button { tap(d, done: done) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack(alignment: .topTrailing) {
-                    T.tile
                     ItemSymbol(item: d.item).frame(height: 72)
+                        .shadow(color: T.ink.opacity(0.2), radius: 4, x: 0, y: 4)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                        .padding(.leading, 4).padding(.bottom, 9)
-                    Tick(on: done).padding(6)
+                        .padding(.leading, 4).padding(.bottom, 8)
+                        .opacity(done ? 0.56 : 1)
+                    Tick(on: done).padding(4)
                 }
-                .frame(height: 100)
-                Text(d.item.name).font(T.font(12, .medium)).lineLimit(2).padding(.top, 6)
+                .frame(height: 104)
+                .well()
+                Text(d.item.name).font(T.font(12, .semibold)).lineLimit(2).padding(.top, 8)
                 if !d.item.detail.isEmpty { Text(d.item.detail).font(T.font(12)).foregroundStyle(T.muted).lineLimit(1) }
             }
             .multilineTextAlignment(.leading)
@@ -126,12 +168,10 @@ struct TodayView: View {
 
     private var feelSection: some View {
         let list = feels.filter { Calendar.app.isDate($0.date, inSameDayAs: day) }
-        return VStack(alignment: .leading, spacing: 10) {
-            Hairline()
+        return Card {
             HStack {
-                Text("Wie geht es dir?").font(T.font(14, .semibold))
-                Spacer()
-                Button("Verlauf") { history = true }.font(T.font(14)).foregroundStyle(T.muted).frame(minHeight: 44)
+                CardTitle("Wie geht es dir?")
+                Button("Verlauf") { history = true }.font(T.font(14)).foregroundStyle(T.muted).frame(minHeight: 48).padding(.vertical, -16)
             }
             ForEach(list) { FeelRow(feel: $0) }
             Button("Befinden eintragen") { feeling = true }.buttonStyle(OutlineButton())
@@ -141,22 +181,32 @@ struct TodayView: View {
     private func weightRow(_ w: Weight) -> some View {
         let old = weights.first { $0.date <= w.date.adding(days: -6) }
         return Button(action: openBody) {
-            VStack(spacing: 14) {
-                Hairline()
-                HStack {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("\(Fmt.one(w.kg)) kg").font(T.font(14, .semibold))
-                        Text(Calendar.app.isDateInToday(w.date) ? (w.fromHealth ? "Von der Waage, " : "Eingetragen, ") + Fmt.time(w.date) : Fmt.long(w.date))
-                            .foregroundStyle(T.muted)
-                    }
+            Card {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(Fmt.one(w.kg)) kg").font(T.font(32, .medium)).tracking(-0.8)
                     Spacer()
-                    if let old { Text("\(Fmt.delta(w.kg - old.kg)) kg seit \(Fmt.short(old.date))").foregroundStyle(T.muted) }
+                    VStack(alignment: .trailing, spacing: 4) {
+                        if let old { Text("\(Fmt.delta(w.kg - old.kg)) kg seit \(Fmt.short(old.date))").font(T.font(14, .medium)) }
+                        Text(Calendar.app.isDateInToday(w.date) ? (w.fromHealth ? "Waage, " : "Eingetragen, ") + Fmt.time(w.date) : Fmt.long(w.date))
+                            .font(T.font(14)).foregroundStyle(T.muted)
+                    }
                 }
-                .font(T.font(14))
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+struct ProgressBar: View {
+    let value: Double
+    var body: some View {
+        GeometryReader { g in
+            Capsule().fill(T.ink.opacity(0.14))
+            Capsule().fill(T.ink).frame(width: g.size.width * min(max(value, 0), 1))
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
     }
 }
 
@@ -168,7 +218,7 @@ struct Tick: View {
             if on { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white) }
             else { Circle().strokeBorder(Color(hex: "#7A7A76"), lineWidth: 1.3) }
         }
-        .frame(width: 19, height: 19)
+        .frame(width: 24, height: 24)
         .accessibilityHidden(true)
     }
 }

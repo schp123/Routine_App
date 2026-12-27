@@ -54,10 +54,15 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/$NAME.png"
             if ! xcrun simctl spawn "$UDID" launchctl list | grep -q de.egler.routine; then echo "CRASH bei $NAME" | tee -a shots/crashes.txt; fi
           }
-          NAME=0-aufwaermen shot -demo -tab today
-          NAME=0-aufwaermen-mahlzeit shot -demo -tab food -meal
-          NAME=1-einsprechen shot -demo -tab food -neu
-          NAME=2-mahlzeit shot -demo -tab food -meal
+          NAME=00-aufwaermen shot -demo -tab today
+          NAME=01-heute-morgens shot -demo -tab today -licht morning
+          NAME=02-heute-abends shot -demo -tab today -licht evening
+          NAME=03-training shot -demo -tab training -licht day
+          NAME=04-essen shot -demo -tab food -licht day
+          NAME=05-koerper shot -demo -tab body -licht morning
+          NAME=06-laeuft shot -demo -tab training -workout -licht evening
+          NAME=07-mahlzeit shot -demo -tab food -meal -licht day
+          NAME=08-produkt shot -demo -add -licht night
           find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
           ls -la shots
 

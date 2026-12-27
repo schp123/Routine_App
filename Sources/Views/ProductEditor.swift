@@ -37,10 +37,10 @@ struct ProductEditor: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                         ForEach(PackShape.allCases) { s in ChoiceChip(title: s.title, on: symbol.shape == s) { symbol.shape = s } }
                     }
-                    HStack(spacing: 20) {
+                    HStack(spacing: 16) {
                         color("Deckel", \.cap); color("Behälter", \.body); color("Etikett", \.label)
                     }
-                    .padding(.top, 6)
+                    .padding(.top, 8)
                 }
             }
             choice("Wann", Slot.allCases.map { s in
@@ -48,7 +48,7 @@ struct ProductEditor: View {
             })
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("An welchen Tagen")
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     ForEach(week, id: \.0) { d in
                         ChoiceChip(title: d.1, on: weekdays.isEmpty || weekdays.contains(d.0)) { toggleDay(d.0) }
                     }
@@ -70,23 +70,23 @@ struct ProductEditor: View {
     }
 
     private var scan: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 6) {
-                    T.photo.frame(height: 180)
+                VStack(alignment: .leading, spacing: 8) {
+                    T.photo.frame(height: 184)
                         .overlay {
                             if let photo { Image(uiImage: photo).resizable().scaledToFill() }
                             else { Text("Noch kein Foto").font(T.font(14)).foregroundStyle(Color(hex: "#55554F")) }
                         }
-                        .clipped()
+                        .rounded()
                     Text("Dein Foto").font(T.font(12)).foregroundStyle(T.muted)
                 }
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     ZStack {
                         T.tile
-                        if busy { ProgressView() } else { PackSymbol(spec: symbol).padding(.vertical, 20) }
+                        if busy { ProgressView() } else { PackSymbol(spec: symbol).padding(.vertical, 16) }
                     }
-                    .frame(height: 180)
+                    .frame(height: 184)
                     Text(busy ? "KI liest das Etikett" : "Symbol in der App").font(T.font(12)).foregroundStyle(T.muted)
                 }
             }
@@ -113,14 +113,14 @@ struct ProductEditor: View {
 
     private func color(_ title: String, _ path: WritableKeyPath<SymbolSpec, String>) -> some View {
         ColorPicker(selection: Binding(get: { Color(hex: symbol[keyPath: path]) }, set: { symbol[keyPath: path] = $0.hexString }), supportsOpacity: false) {
-            Text(title).font(T.font(13))
+            Text(title).font(T.font(14))
         }
     }
 
     private func usage(_ item: Item) -> some View {
         let from = max(item.startDate, Date().adding(days: -29))
         let a = RoutineLogic.adherence(item, from: from, to: .now, checks: checks)
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 16) {
             Hairline()
             Text("Letzte 30 Tage: \(a.done) von \(a.due) Mal erledigt").font(T.font(14))
             Button(item.endDate == nil ? "Ab heute pausieren" : "Wieder aufnehmen") {
@@ -129,7 +129,7 @@ struct ProductEditor: View {
                 dismiss()
             }
             .buttonStyle(OutlineButton())
-            Button("Löschen", role: .destructive) { confirmDelete = true }.font(T.font(14)).foregroundStyle(Color(hex: "#9A2B1E")).frame(minHeight: 44)
+            Button("Löschen", role: .destructive) { confirmDelete = true }.font(T.font(14)).foregroundStyle(T.danger).frame(minHeight: 48)
         }
     }
 

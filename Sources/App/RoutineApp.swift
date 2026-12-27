@@ -47,13 +47,14 @@ struct RootView: View {
         if let i = a.firstIndex(of: "-tab"), i + 1 < a.count { return Tab(rawValue: a[i + 1]) ?? .today }
         return .today
     }()
+    @State private var light = Daylight.current
     @State private var adding = ProcessInfo.processInfo.arguments.contains("-add")
     @State private var workout = ProcessInfo.processInfo.arguments.contains("-workout")
 
     var body: some View {
         Group {
             switch tab {
-            case .today: TodayView(openBody: { tab = .body }, openTraining: { tab = .training })
+            case .today: TodayView(openBody: { tab = .body }, openTraining: { tab = .training }, add: { adding = true })
             case .training: TrainingView(openWorkout: { workout = true })
             case .food: FoodView()
             case .body: BodyView()
@@ -61,44 +62,49 @@ struct RootView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .bottom, spacing: 0) { bar }
-        .background(Color.white.ignoresSafeArea())
+        .environment(\.daylight, light)
         .foregroundStyle(T.ink)
         .tint(T.ink)
-        .font(T.font(15))
+        .font(T.font(16))
         .fullScreenCover(isPresented: $workout) { WorkoutView() }
         .sheet(isPresented: $adding) { ProductEditor(item: nil) }
         .onChange(of: phase, initial: true) { _, p in
+            if p == .active { withAnimation(.easeInOut(duration: 1.2)) { light = .current } }
             if p == .active { Task { await Health.shared.sync(ctx) } }
             if p == .active || p == .background { Reminders.reschedule(ctx) }
         }
     }
 
+    /// Schwebende Glasleiste, der Inhalt läuft darunter durch.
     private var bar: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 8) {
             WorkoutStrip { workout = true }
-            Hairline()
             HStack(spacing: 0) {
                 tabButton("Heute", .today)
                 tabButton("Training", .training)
                 Button { adding = true } label: {
-                    Image(systemName: "plus").font(.system(size: 18, weight: .regular)).foregroundStyle(.white)
-                        .frame(width: 46, height: 46).background(T.ink)
+                    Image(systemName: "plus").font(.system(size: 20, weight: .medium)).foregroundStyle(.white)
+                        .frame(width: 48, height: 48).background(Circle().fill(T.ink)).contentShape(Circle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Neues Produkt")
-                .frame(maxWidth: .infinity)
+                .frame(width: 64)
                 tabButton("Essen", .food)
                 tabButton("Körper", .body)
             }
-            .padding(.horizontal, 6).padding(.vertical, 6)
+            .padding(8)
+            .glassCapsule()
         }
-        .background(Color.white.ignoresSafeArea())
+        .padding(.horizontal, 16).padding(.top, 8)
     }
 
     private func tabButton(_ title: String, _ t: Tab) -> some View {
-        Button { tab = t } label: {
-            Text(title).font(T.font(13, tab == t ? .semibold : .regular)).foregroundStyle(tab == t ? T.ink : T.muted)
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
+        Button { withAnimation(.snappy(duration: 0.24)) { tab = t } } label: {
+            Text(title).font(T.font(14, tab == t ? .semibold : .regular)).foregroundStyle(tab == t ? T.ink : T.muted)
+                .lineLimit(1).minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background { if tab == t { Capsule().fill(Color.white.opacity(0.72)) } }
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(tab == t ? .isSelected : [])
