@@ -48,6 +48,7 @@ struct FoodView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Text(today ? "Essen, heute" : "Essen, \(Fmt.long(day))").font(T.font(16)).lineLimit(1).minimumScaleFactor(0.8)
+                    .modifier(PhotoLabel(on: onPhoto))
                 Spacer()
                 GlassIcon(symbol: "chevron.left", label: "Vorheriger Tag") { day = day.adding(days: -1) }
                 if !today { GlassIcon(symbol: "chevron.right", label: "Nächster Tag") { day = day.adding(days: 1) } }
@@ -117,6 +118,11 @@ struct FoodView: View {
 private struct PhotoPanel: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View { if on { content.padding(16).frame(maxWidth: .infinity, alignment: .leading).glass() } else { content } }
+}
+
+private struct PhotoLabel: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { if on { content.padding(.horizontal, 16).frame(minHeight: 48).glassCapsule() } else { content } }
 }
 
 struct MacroRow: View {
