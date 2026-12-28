@@ -49,6 +49,7 @@ enum Demo {
         }
         training(ctx)
         let args = ProcessInfo.processInfo.arguments
+        if args.contains("-selbsttest") { MicroAI.selfTest() }
         if args.contains("-foto") { lunch.photoFile = try? PhotoStore.save(plate()) }
         if args.contains("-fertig") {
             let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? []

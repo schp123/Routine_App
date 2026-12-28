@@ -35,7 +35,10 @@ struct NutrientCard: View {
                 }
             }
             if ai.working { HStack(spacing: 8) { ProgressView(); Text("KI ergänzt Mikronährstoffe").font(T.font(14)).foregroundStyle(T.muted) } }
-            if let e = ai.error { ErrorNote(text: e) }
+            if let e = ai.error, !ai.working {
+                ErrorNote(text: e)
+                Button("Noch einmal versuchen") { Task { await ai.retry(ctx) } }.buttonStyle(OutlineButton())
+            }
             Button(sex.isEmpty ? "Richtwerte einstellen" : "Alle Nährstoffe") { open = true }.buttonStyle(OutlineButton())
         }
         .sheet(isPresented: $open) { NutrientSheet(day: day) }

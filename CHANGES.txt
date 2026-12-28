@@ -1,1 +1,1 @@
-Neu: Mikronährstoffe, Schritte, Schlaf, HRV, Belastung, Fitbit und KI-Coach.
+Behoben: Mikronährstoffe brechen bei unvollständigen KI-Antworten nicht mehr ab.
