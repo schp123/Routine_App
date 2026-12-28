@@ -1,1 +1,1 @@
-Neu: echte Nährwertdatenbank, Barcode, Schnelleintrag, NEM-Check mit Vorrat, Zusammenhänge, Wochenrückblick und Widget.
+Behoben: Grundumsatz wird immer berechnet und angezeigt.

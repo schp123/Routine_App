@@ -55,7 +55,6 @@ struct RecoveryCards: View {
     @ObservedObject private var store = VitalsStore.shared
     @ObservedObject private var google = GoogleHealth.shared
     @AppStorage("vitalsOn") private var on = false
-    @Query private var meals: [Meal]
     @State private var setup = ProcessInfo.processInfo.arguments.contains("-fitbit")
 
     var body: some View {
@@ -80,7 +79,7 @@ struct RecoveryCards: View {
             trend("Ruhepuls", t.restingHR.map { "\(Fmt.int($0)) pro Min." } ?? "–", \.restingHR, note: store.average(28, \.restingHR, skippingToday: true).map { "Dein Schnitt: \(Fmt.int($0))" })
         }
         if !store.series(7, \.steps).isEmpty { stepsCard(t) }
-        energyCard
+        EnergyCard()
         if t.breaths != nil || t.oxygen != nil {
             Card {
                 CardTitle("Weitere Werte")
@@ -163,29 +162,63 @@ struct RecoveryCards: View {
         }
     }
 
-    @ViewBuilder private var energyCard: some View {
-        let eaten = Intake.day(.now, meals: meals, items: [], checks: []).macros.kcal
-        if let b = CoachData(ctx).burned(.now) {
-            Card {
-                CardTitle("Energie heute", trailing: "bis jetzt")
-                HStack(alignment: .top) {
-                    fact(Fmt.int(eaten), "kcal gegessen")
-                    fact(Fmt.int(b), "kcal verbraucht")
-                    fact((eaten - b < 0 ? "−" : "+") + Fmt.int(abs(eaten - b)), "Bilanz")
-                }
-                if store.today.basal == nil { Text("Grundumsatz aus Größe, Alter und Gewicht berechnet.").font(T.font(12)).foregroundStyle(T.muted) }
-            }
-        } else if store.today.active != nil {
-            Card { CardTitle("Energie heute"); Text("Für den Gesamtverbrauch fehlen noch Größe, Alter, Geschlecht oder Gewicht. Trag sie in den Einstellungen ein.").foregroundStyle(T.muted) }
-        }
-    }
-
     private func fact(_ a: String, _ b: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(a).font(T.font(24, .medium)).tracking(-0.4).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             Text(b).font(T.font(12)).foregroundStyle(T.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
+    }
+}
+
+/// Grundumsatz, Bewegung und Bilanz des Tages.
+struct EnergyCard: View {
+    @Environment(\.modelContext) private var ctx
+    @ObservedObject private var store = VitalsStore.shared
+    @Query private var meals: [Meal]
+    @Query private var weights: [Weight]
+    // Damit sich die Karte sofort ändert, wenn die Angaben eingetragen werden.
+    @AppStorage("sex") private var sex = ""
+    @AppStorage("birthYear") private var birthYear = 0
+    @AppStorage("heightCm") private var height = 0.0
+    @State private var edit = false
+
+    var body: some View {
+        let _ = (sex, birthYear, height, weights.count)
+        let data = CoachData(ctx), missing = data.missingForBMR
+        let eaten = Intake.day(.now, meals: meals, items: [], checks: []).macros.kcal
+        Card {
+            if let b = data.burn(.now) {
+                CardTitle("Energie heute", trailing: "bis jetzt")
+                if let full = data.bmr() {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(Fmt.int(full)) kcal").font(T.font(32, .medium)).tracking(-0.8).monospacedDigit()
+                        Text("Grundumsatz pro Tag").font(T.font(14)).foregroundStyle(T.muted)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                VStack(spacing: 8) {
+                    line("Grundumsatz bis jetzt", Fmt.int(b.basal))
+                    line(b.move == .fromSteps ? "Bewegung, aus Schritten geschätzt" : "Bewegung", b.move == .none ? "keine Daten" : Fmt.int(b.active))
+                    Hairline()
+                    line("Verbraucht", Fmt.int(b.total), strong: true)
+                    line("Gegessen", Fmt.int(eaten))
+                    line("Bilanz", (eaten < b.total ? "−" : "+") + Fmt.int(abs(eaten - b.total)), strong: true)
+                }
+                Text(b.basalMeasured ? "Der Grundumsatz bis jetzt kommt aus Apple Health, der Tageswert ist aus Größe, Alter, Geschlecht und Gewicht berechnet." : "Grundumsatz aus Größe, Alter, Geschlecht und Gewicht berechnet (Mifflin-St Jeor).")
+                    .font(T.font(12)).foregroundStyle(T.muted)
+            } else { CardTitle("Energie heute") }
+            if !missing.isEmpty {
+                Text("Für deinen Grundumsatz fehlt noch: \(missing.joined(separator: ", ")).").font(T.font(14))
+                if missing != ["Gewicht"] { Button("Angaben ergänzen") { edit = true }.buttonStyle(OutlineButton()) }
+                if missing.contains("Gewicht") { Text("Das Gewicht trägst du oben unter „Gewicht“ ein oder verbindest dort die Waage.").font(T.font(14)).foregroundStyle(T.muted) }
+            }
+        }
+        .sheet(isPresented: $edit) { SheetFrame(title: "Über dich") { ProfileFields() } footer: { Button("Fertig") { edit = false }.buttonStyle(PrimaryButton()) } }
+    }
+
+    private func line(_ a: String, _ b: String, strong: Bool = false) -> some View {
+        HStack { Text(a); Spacer(); Text(b).monospacedDigit() }.font(T.font(14, strong ? .semibold : .regular)).accessibilityElement(children: .combine)
     }
 }
 

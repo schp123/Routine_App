@@ -77,6 +77,7 @@ struct CoachData {
         var l: [String] = []
         let p = profile, w = weights.first
         l.append("Person: \(p.sex == .male ? "männlich" : p.sex == .female ? "weiblich" : "Geschlecht unbekannt"), \(p.age.map { "\($0) Jahre" } ?? "Alter unbekannt"), \(p.height.map { "\(Int($0)) cm" } ?? "Größe unbekannt"), \(w.map { "\(Fmt.one($0.kg)) kg" } ?? "Gewicht unbekannt")")
+        if let b = bmr() { l.append("Grundumsatz: \(Fmt.int(b)) kcal pro Tag (berechnet)") }
         if let w, let old = weights.last(where: { $0.date > Date().adding(days: -35) }), old.id != w.id { l.append("Gewicht: \(Fmt.delta(w.kg - old.kg)) kg seit \(Fmt.short(old.date))") }
         let t = vitals.today
         var v: [String] = []
@@ -126,13 +127,59 @@ struct CoachData {
         return l.joined(separator: "\n")
     }
 
-    /// Verbrauch: aktive Energie plus Grundumsatz, bei heute anteilig bis jetzt.
-    func burned(_ day: Date) -> Double? {
-        let v = vitals[day]
-        let part = Calendar.app.isDateInToday(day) ? Date().timeIntervalSince(day.startOfDay) / 86400 : 1
-        let basal = v.basal ?? profile.basal(kg: weights.first { $0.date <= day.adding(days: 1) }?.kg ?? weights.last?.kg).map { $0 * part }
-        guard let active = v.active, let basal else { return nil }
-        return active + basal
+    /// Grundumsatz für einen ganzen Tag, berechnet aus Größe, Alter, Geschlecht und dem damaligen Gewicht.
+    func bmr(_ day: Date = .now) -> Double? {
+        profile.basal(kg: weights.first { $0.date <= day.adding(days: 1) }?.kg ?? weights.last?.kg)
+    }
+
+    /// Was für den Grundumsatz noch fehlt.
+    var missingForBMR: [String] {
+        var out: [String] = []
+        if profile.sex == nil { out.append("Geschlecht") }
+        if profile.birthYear == nil { out.append("Geburtsjahr") }
+        if profile.height == nil { out.append("Größe") }
+        if weights.isEmpty { out.append("Gewicht") }
+        return out
+    }
+
+    /// Verbrauch eines Tages, bei heute bis jetzt.
+    func burn(_ day: Date, now: Date = .now) -> Burn? {
+        Burn.of(vitals[day], bmr: bmr(day), kg: weights.first?.kg,
+                part: Calendar.app.isDate(day, inSameDayAs: now) ? now.timeIntervalSince(day.startOfDay) / 86400 : 1)
+    }
+
+    func burned(_ day: Date) -> Double? { burn(day)?.total }
+}
+
+struct Burn {
+    enum Move { case measured, fromSteps, none }
+    var basal: Double
+    var basalMeasured: Bool
+    var active: Double
+    var move: Move
+    var total: Double { basal + active }
+
+    static func of(_ v: DayVitals, bmr: Double?, kg: Double?, part: Double) -> Burn? {
+        // Ohne Uhr enthält Apple Health oft nur Bruchstücke. Weicht der Wert stark ab, gilt die Berechnung.
+        let expected = bmr.map { $0 * part }
+        let trusted = v.basal.flatMap { b in expected.map { b > $0 * 0.75 && b < $0 * 1.35 } ?? true ? b : nil }
+        guard let basal = trusted ?? expected else { return nil }
+        if let a = v.active { return Burn(basal: basal, basalMeasured: trusted != nil, active: a, move: .measured) }
+        // Gehen kostet rund 0,5 kcal je kg und km zusätzlich, bei etwa 0,75 m pro Schritt.
+        if let s = v.steps, let kg { return Burn(basal: basal, basalMeasured: trusted != nil, active: s * 0.75 / 1000 * 0.5 * kg, move: .fromSteps) }
+        return Burn(basal: basal, basalMeasured: trusted != nil, active: 0, move: .none)
+    }
+
+    /// Läuft nur im Simulator-Test.
+    static func selfTest() {
+        let b = Profile(sex: .male, birthYear: Calendar.app.component(.year, from: .now) - 30, height: 180).basal(kg: 80)
+        func day(_ f: (inout DayVitals) -> Void) -> DayVitals { var d = DayVitals(); f(&d); return d }
+        let none = of(day { _ in }, bmr: b, kg: 80, part: 0.5)
+        let steps = of(day { $0.steps = 10000 }, bmr: b, kg: 80, part: 1)
+        let bits = of(day { $0.basal = 40; $0.active = 300 }, bmr: b, kg: 80, part: 1)
+        let watch = of(day { $0.basal = 1850; $0.active = 300 }, bmr: b, kg: 80, part: 1)
+        let ok = b == 1780 && none?.total == 890 && steps?.total == 2080 && bits?.total == 2080 && watch?.total == 2150 && of(DayVitals(), bmr: nil, kg: nil, part: 1) == nil
+        print("SELBSTTEST Grundumsatz: \(ok ? "ok" : "FEHLER")")
     }
 }
 

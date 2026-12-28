@@ -63,7 +63,7 @@ enum Demo {
         }
         if args.contains("-woche") { WeekGoal.current = WeekGoal(kind: .steps, days: 5, limit: 8000, week: Date().monday.dayKey) }
         training(ctx)
-        if args.contains("-selbsttest") { MicroAI.selfTest() }
+        if args.contains("-selbsttest") { MicroAI.selfTest(); Burn.selfTest() }
         if args.contains("-foto") { lunch.photoFile = try? PhotoStore.save(plate()) }
         if args.contains("-fertig") {
             let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? []
