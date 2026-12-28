@@ -48,6 +48,9 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Release-iphoneos/Routine.app Payload/
+          # Das Widget braucht den gemeinsamen Schlüsselbund und gibt es deshalb nur über TestFlight.
+          rm -rf Payload/Routine.app/PlugIns
+          plutil -remove keychain-access-groups Routine.entitlements
           codesign --force --sign - --entitlements Routine.entitlements Payload/Routine.app
           zip -qry Routine.ipa Payload
 
@@ -170,10 +173,13 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CURRENT_PROJECT_VERSION="$RUN" \
             MARKETING_VERSION="1.$RUN" \
+            TEAM_PREFIX="$TEAM_ID." \
             CODE_SIGNING_ALLOWED=NO
           # Unsigniertes Archiv enthält keine Berechtigungen. Ohne diesen Schritt fehlt HealthKit nach dem Export.
-          codesign --force --sign - --entitlements Routine.entitlements \
-            "$RUNNER_TEMP/Routine.xcarchive/Products/Applications/Routine.app"
+          sed -i '' "s/\$(TEAM_PREFIX)/$TEAM_ID./g" Routine.entitlements RoutineWidget.entitlements
+          APP="$RUNNER_TEMP/Routine.xcarchive/Products/Applications/Routine.app"
+          codesign --force --sign - --entitlements RoutineWidget.entitlements "$APP/PlugIns/RoutineWidget.appex"
+          codesign --force --sign - --entitlements Routine.entitlements "$APP"
 
       - name: Signieren und zu TestFlight hochladen
         shell: bash
@@ -184,7 +190,7 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>export</string>
             <key>teamID</key><string>${TEAM_ID}</string>
             <key>signingStyle</key><string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
@@ -192,14 +198,30 @@ jobs:
           </dict>
           </plist>
           PLIST
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/Routine.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/export.log" || {
-              grep -iE "error|not found|invalid|missing" "$RUNNER_TEMP/export.log" | sort -u | head -8 | cut -c1-600 | sed 's/^/::error::/'
-              exit 1
-            }
+          send() {
+            xcodebuild -exportArchive \
+              -archivePath "$RUNNER_TEMP/Routine.xcarchive" \
+              -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+              -exportPath "$1" \
+              -allowProvisioningUpdates \
+              -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" \
+              -authenticationKeyID "$ASC_KEY_ID" \
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/export.log" || {
+                grep -iE "error|not found|invalid|missing" "$RUNNER_TEMP/export.log" | sort -u | head -8 | cut -c1-600 | sed 's/^/::error::/'
+                exit 1
+              }
+          }
+          set -o pipefail
+          # Erst lokal signieren und prüfen, ob App und Widget wirklich denselben Speicher nutzen dürfen.
+          send "$RUNNER_TEMP/check"
+          mkdir -p "$RUNNER_TEMP/ipa" && unzip -q "$RUNNER_TEMP"/check/*.ipa -d "$RUNNER_TEMP/ipa"
+          for B in Routine.app Routine.app/PlugIns/RoutineWidget.appex; do
+            E=$(codesign -d --entitlements - --xml "$RUNNER_TEMP/ipa/Payload/$B" 2>/dev/null)
+            echo "$E" | grep -q "$TEAM_ID.de.egler.routine.shared" || { echo "::error::Gemeinsamer Speicher fehlt in $B"; exit 1; }
+            P=$(/usr/libexec/PlistBuddy -c 'Print :KeychainPrefix' "$RUNNER_TEMP/ipa/Payload/$B/Info.plist")
+            [ "$P" = "$TEAM_ID." ] || { echo "::error::Kennung fehlt in $B"; exit 1; }
+          done
+          codesign -d --entitlements - --xml "$RUNNER_TEMP/ipa/Payload/Routine.app" 2>/dev/null | grep -q healthkit || { echo "::error::HealthKit fehlt"; exit 1; }
+          echo "::notice::Berechtigungen von App und Widget geprüft"
+          /usr/libexec/PlistBuddy -c 'Set :destination upload' "$RUNNER_TEMP/ExportOptions.plist"
+          send "$RUNNER_TEMP/export"

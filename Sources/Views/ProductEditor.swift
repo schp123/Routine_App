@@ -17,6 +17,11 @@ struct ProductEditor: View {
     @State private var symbol = SymbolSpec(shape: .tube)
     @State private var start = Date()
     @State private var micros: [String: Double] = [:]
+    @State private var pack = ""
+    @State private var dose = ""
+    @State private var left = ""
+    /// Bestand beim Öffnen, damit nur echte Änderungen neu zählen.
+    @State private var leftBefore = ""
     @State private var busy = false
     @State private var error: String?
     @State private var confirmDelete = false
@@ -44,7 +49,7 @@ struct ProductEditor: View {
                     .padding(.top, 8)
                 }
             }
-            if kind == .supplement { LabelEditor(values: $micros, serving: detail) }
+            if kind == .supplement { LabelEditor(values: $micros, serving: detail); StockEditor(pack: $pack, dose: $dose, left: $left) }
             choice("Wann", Slot.allCases.map { s in
                 (s.title, slots.contains(s), { if slots.contains(s) { slots.remove(s) } else { slots.insert(s) } })
             })
@@ -150,6 +155,8 @@ struct ProductEditor: View {
         symbol = item.symbol; start = item.startDate
         photo = PhotoStore.load(item.photoFile)
         micros = item.micros
+        pack = item.packSize.map { Fmt.kg($0) } ?? ""; dose = item.perDose.map { Fmt.kg($0) } ?? ""
+        left = item.stock(checks).map { Fmt.kg($0) } ?? ""; leftBefore = left
     }
 
     private func read(_ img: UIImage) async {
@@ -182,6 +189,19 @@ struct ProductEditor: View {
         target.symbol = symbol
         target.micros = kind == .supplement ? micros.filter { $0.value > 0 } : [:]
         target.startDate = start.startOfDay
+        func amount(_ s: String) -> Double? { Fmt.number(s).flatMap { $0 >= 0 && $0 < 100_000 ? $0 : nil } }
+        if kind == .supplement {
+            // Bestand festschreiben, bevor sich die Menge pro Einnahme ändert.
+            let old = target.stock(checks)
+            let newDose = amount(dose).flatMap { $0 > 0 ? $0 : nil }
+            let doseChanged = newDose != target.perDose
+            target.packSize = amount(pack).flatMap { $0 > 0 ? $0 : nil }
+            target.perDose = newDose
+            if left != leftBefore || target.stockLeft == nil {
+                target.stockLeft = amount(left) ?? (left.isEmpty && leftBefore.isEmpty ? target.packSize : nil)
+                target.stockDate = target.stockLeft == nil ? nil : .now
+            } else if doseChanged { target.stockLeft = old; target.stockDate = .now }
+        } else { target.stockLeft = nil; target.stockDate = nil }
         if let photo, photo !== PhotoStore.load(target.photoFile), let file = try? PhotoStore.save(photo) {
             PhotoStore.delete(target.photoFile)
             target.photoFile = file

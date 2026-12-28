@@ -6,3 +6,5 @@ Sources/Info.plist
 DerivedData/
 .DS_Store
 Routine.entitlements
+RoutineWidget.entitlements
+Widget/Info.plist

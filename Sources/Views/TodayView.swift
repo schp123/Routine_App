@@ -43,6 +43,8 @@ struct TodayView: View {
                 }
             }
             if isToday {
+                WeekCard()
+                SupplementCard()
                 if vitals.hasAny { VitalsCard(open: openBody) }
                 CoachCard(area: .today)
             }
@@ -50,6 +52,7 @@ struct TodayView: View {
             if isToday, let w = weights.first { weightRow(w) }
         }
         .sensoryFeedback(.selection, trigger: done.count)
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-edit") { editing = items.first { $0.kind == .supplement } } }
         .sheet(item: $editing) { ProductEditor(item: $0) }
         .sheet(item: $meal) { MealEditor(start: $0) }
         .sheet(isPresented: $feeling) { FeelEditor(day: day) }

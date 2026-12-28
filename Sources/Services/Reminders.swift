@@ -41,14 +41,48 @@ enum Reminders {
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false)))
     }
 
+    /// Produkte, bei denen in den nächsten Wochen Bescheid gegeben wird. Einmal pro Packung.
+    private static func low(_ ctx: ModelContext) -> [(Item, Int)] {
+        let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? [], checks = (try? ctx.fetch(FetchDescriptor<Check>())) ?? []
+        return SupplementCheck.active(items).compactMap { i in
+            guard let d = i.daysLeft(checks), d <= 35, let since = i.stockDate else { return nil }
+            // Schon gemeldet, wenn die 7-Tage-Marke vor mehr als einem Tag erreicht war.
+            let key = "stockTold-\(i.id)", told = UserDefaults.standard.object(forKey: key) as? Date
+            if d <= 7 {
+                if let told, told > since, told < Date().adding(days: -1) { return nil }
+                if told == nil || told! < since { UserDefaults.standard.set(Date(), forKey: key) }
+            }
+            return (i, d)
+        }
+    }
+
     static func reschedule(_ ctx: ModelContext) {
         let center = UNUserNotificationCenter.current()
+        let planned = on ? Set(low(ctx).map { "stock-\($0.0.id)" }) : []
         var ids: [String] = []
         for offset in -1..<8 { for s in Slot.allCases { ids.append("\(Date().adding(days: offset).dayKey)-\(s.rawValue)") } }
-        center.removePendingNotificationRequests(withIdentifiers: ids)
+        center.getPendingNotificationRequests { list in
+            center.removePendingNotificationRequests(withIdentifiers: list.map(\.identifier).filter { $0.hasPrefix("stock-") && !planned.contains($0) })
+        }
+        center.removePendingNotificationRequests(withIdentifiers: ids + ["week"])
         guard on else { return }
         let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? []
         let checks = (try? ctx.fetch(FetchDescriptor<Check>())) ?? []
+        for (i, d) in low(ctx) {
+            let n = UNMutableNotificationContent()
+            n.title = "\(i.name) geht zur Neige"
+            n.body = d <= 7 ? "Reicht noch etwa \(max(d, 0)) Tage." : "Reicht noch etwa eine Woche."
+            n.sound = .default
+            let day = Date().adding(days: max(0, d - 7))
+            guard var when = Calendar.app.date(bySettingHour: 10, minute: 7, second: 0, of: day) else { continue }
+            if when <= .now { when = when.adding(days: 1) }
+            center.add(UNNotificationRequest(identifier: "stock-\(i.id)", content: n, trigger: UNCalendarNotificationTrigger(dateMatching: Calendar.app.dateComponents([.year, .month, .day, .hour, .minute], from: when), repeats: false)))
+        }
+        let week = UNMutableNotificationContent()
+        week.title = "Dein Wochenrückblick ist da"
+        week.body = "Sieh dir an, was gut lief, und wähl ein Ziel für nächste Woche."
+        week.sound = .default
+        center.add(UNNotificationRequest(identifier: "week", content: week, trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 18, minute: 7, weekday: 1), repeats: true)))
         for offset in 0..<7 {
             let day = Date().adding(days: offset)
             let open = RoutineLogic.due(items, on: day).filter { !RoutineLogic.isDone($0, day: day, checks: checks) }

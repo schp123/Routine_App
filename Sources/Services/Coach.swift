@@ -105,6 +105,9 @@ struct CoachData {
         if !foods.isEmpty { l.append("Oft gegessen: " + foods.joined(separator: ", ")) }
         let sup = items.filter { $0.endDate == nil && $0.kind == .supplement }.map { i in "\(i.name) \(i.detail)" + (i.micros.isEmpty ? "" : " (" + i.micros.compactMap { k, v in Nutrient.byID[k].map { "\($0.name) \($0.text(v))" } }.joined(separator: ", ") + ")") }
         if !sup.isEmpty { l.append("NEMs: " + sup.joined(separator: "; ")) }
+        let notes = SupplementCheck.run(items).filter { $0.level != .info }.prefix(5).map(\.title)
+        if !notes.isEmpty { l.append("NEM-Check: " + notes.joined(separator: "; ")) }
+        if let g = WeekGoal.current, g.week == Date().monday.dayKey { l.append("Wochenziel: \(g.title)") }
         var tr: [String] = []
         for w in workouts.prefix(4) {
             var parts: [String] = []

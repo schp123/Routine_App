@@ -1,61 +1,47 @@
 import UIKit
 import SwiftData
 
-/// Mikronährstoffe je 100 g. Einmal ermittelte Werte werden je Lebensmittel gemerkt,
-/// damit dasselbe Essen immer dieselben Werte bekommt und Anfragen gespart werden.
+/// Nährstoffe je 100 g: zuerst aus dem Bundeslebensmittelschlüssel, nur im Notfall geschätzt.
+/// Ergebnisse werden je Lebensmittel gemerkt, damit dasselbe Essen dieselben Werte bekommt und Anfragen gespart werden.
 @MainActor
 final class MicroAI: ObservableObject {
     static let shared = MicroAI()
     @Published private(set) var working = false
     @Published var error: String?
 
+    /// Ergebnis je Lebensmittel: Treffer in der Datenbank oder Schätzung.
+    private struct Known: Codable { var code: String?; var micros: [String: Double] }
     /// Vergebliche Versuche je Lebensmittel, damit nicht bei jedem Öffnen neu gefragt wird.
     private var tries: [String: Int] = [:]
     /// Während einer Anfrage kam etwas Neues dazu.
     private var again = false
-    private var cache: [String: [String: Double]]
-    private let file = URL.applicationSupportDirectory.appendingPathComponent("micros.json")
+    private var cache: [String: Known]
+    private let file = URL.applicationSupportDirectory.appendingPathComponent("known-foods.json")
 
-    private init() { cache = (try? JSONDecoder().decode([String: [String: Double]].self, from: Data(contentsOf: file))) ?? [:] }
+    private init() { cache = (try? JSONDecoder().decode([String: Known].self, from: Data(contentsOf: file))) ?? [:] }
 
     private func key(_ s: String) -> String { s.lowercased().trimmingCharacters(in: .whitespaces) }
+    private func remember() { try? JSONEncoder().encode(cache).write(to: file, options: [.atomic, .completeFileProtection]) }
+
+    /// Fehlt noch, oder stammt aus der Zeit vor der Datenbank.
+    private func isOpen(_ f: Food) -> Bool { f.grams > 0 && !f.name.isEmpty && (f.validMicros == nil || f.source == nil) }
 
     /// Ergänzt fehlende Werte in den neuesten Mahlzeiten.
     func enrich(_ ctx: ModelContext, days: Int = 7) async {
         guard !working else { again = true; return }
         let from = Date().adding(days: -days).startOfDay
         let meals = ((try? ctx.fetch(FetchDescriptor<Meal>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []).filter { $0.date >= from }
-        let open = meals.flatMap(\.foods).filter { $0.validMicros == nil && $0.grams > 0 }
+        let open = meals.flatMap(\.foods).filter(isOpen)
         guard !open.isEmpty else { return }
         working = true; error = nil
         defer {
             working = false
             if again { again = false; Task { await enrich(ctx, days: days) } }
         }
+        do { try await learn(open) { self.apply(meals, ctx) } } catch { self.error = error.localizedDescription }
         apply(meals, ctx)
-        var names: [String] = []
-        for f in open where cache[key(f.name)] == nil && !names.contains(where: { key($0) == key(f.name) }) { names.append(f.name) }
-        names = names.filter { tries[key($0), default: 0] < 2 }
-        guard !names.isEmpty, AIConfig.hasKey else { return }
-        // Kleine Pakete, sonst sprengt die Antwort das kostenlose Minutenlimit.
-        var rest = Array(names.prefix(18)), size = 3
-        while !rest.isEmpty {
-            let part = Array(rest.prefix(size))
-            rest.removeFirst(part.count)
-            do {
-                for (n, v) in try await ask(part) { cache[key(n)] = v }
-                try? JSONEncoder().encode(cache).write(to: file, options: [.atomic, .completeFileProtection])
-                apply(meals, ctx)
-            } catch { self.error = error.localizedDescription; return }
-            // Was in der Antwort fehlt, kommt am Ende noch einmal einzeln dran.
-            for n in part where cache[key(n)] == nil {
-                tries[key(n), default: 0] += 1
-                if tries[key(n), default: 0] < 2 { rest.append(n) }
-            }
-            if rest.allSatisfy({ tries[key($0), default: 0] > 0 }) { size = 1 }
-        }
-        let missing = names.filter { cache[key($0)] == nil && tries[key($0), default: 0] > 1 }
-        if !missing.isEmpty { error = "Keine Nährstoffe gefunden für: \(missing.joined(separator: ", ")). Ein einfacherer Name hilft meistens." }
+        let gone = Set(open.map(\.name).filter { cache[key($0)] == nil && tries[key($0), default: 0] > 1 })
+        if error == nil, !gone.isEmpty { error = "Keine Nährstoffe gefunden für: \(gone.sorted().joined(separator: ", ")). Ein einfacherer Name hilft meistens." }
     }
 
     func retry(_ ctx: ModelContext) async {
@@ -63,16 +49,118 @@ final class MicroAI: ObservableObject {
         await enrich(ctx)
     }
 
+    /// Ersetzt frisch geschätzte Kalorien und Nährstoffe durch Datenbankwerte, wo es einen passenden Eintrag gibt.
+    func grounded(_ foods: [Food]) async -> [Food] {
+        try? await learn(foods.filter(isOpen)) {}
+        let db = await BLS.ready()
+        return foods.map { f in
+            guard isOpen(f), let k = cache[key(f.name)] else { return f }
+            var f = fill(f, k)
+            if let hit = k.code.flatMap(db.food(code:)), plausible(hit, f) { f.kcal = hit.kcal; f.protein = hit.protein; f.carbs = hit.carbs; f.fat = hit.fat }
+            return f
+        }
+    }
+
+    /// Schutz vor Verwechslungen wie „trocken“ statt „gekocht“.
+    private func plausible(_ hit: BLSFood, _ f: Food) -> Bool {
+        f.kcal <= 0 || abs(hit.kcal - f.kcal) < 60 || (hit.kcal < f.kcal * 1.8 && hit.kcal > f.kcal / 1.8)
+    }
+
+    private func fill(_ food: Food, _ k: Known) -> Food {
+        var f = food
+        // Angaben von der Packung gehen vor.
+        let label = f.source?.hasPrefix("off:") == true ? f.micros ?? [:] : [:]
+        f.micros = k.micros.merging(label) { _, l in l }
+        f.microName = f.name
+        if label.isEmpty { f.source = k.code.map { "bls:" + $0 } ?? "ki" }
+        return f
+    }
+
     private func apply(_ meals: [Meal], _ ctx: ModelContext) {
         var changed = false
         for m in meals {
             var foods = m.foods, hit = false
-            for i in foods.indices where foods[i].validMicros == nil {
-                if let v = cache[key(foods[i].name)] { foods[i].micros = v; foods[i].microName = foods[i].name; hit = true }
+            for i in foods.indices where isOpen(foods[i]) {
+                if let k = cache[key(foods[i].name)] { foods[i] = fill(foods[i], k); hit = true }
             }
             if hit { m.foods = foods; changed = true }
         }
         if changed { try? ctx.save() }
+    }
+
+    // MARK: Zuordnen
+
+    private func learn(_ list: [Food], step: () -> Void) async throws {
+        let db = await BLS.ready()
+        var open: [Food] = []
+        for f in list where cache[key(f.name)] == nil && tries[key(f.name), default: 0] < 2 && !open.contains(where: { key($0.name) == key(f.name) }) {
+            if !AIConfig.hasKey {
+                if let hit = db.exact(f.name) { cache[key(f.name)] = Known(code: hit.code, micros: hit.micros) }
+            } else { open.append(f) }
+        }
+        defer { remember() }
+        guard !open.isEmpty else { step(); return }
+        open = Array(open.prefix(20))
+        var guess: [String] = []
+        // 1. Die KI wählt nur den passenden Eintrag aus der Datenbank aus.
+        for start in stride(from: 0, to: open.count, by: 5) {
+            let part = Array(open[start..<min(start + 5, open.count)])
+            let options = part.map { db.search($0.name, limit: 9) }
+            let picks = try await choose(part, options)
+            for (i, f) in part.enumerated() {
+                if let p = picks[i], options[i].indices.contains(p.index), plausible(options[i][p.index], f) {
+                    let hit = options[i][p.index]
+                    cache[key(f.name)] = Known(code: hit.code, micros: hit.micros.merging(p.extra) { a, _ in a })
+                } else { guess.append(f.name) }
+            }
+            step()
+        }
+        // 2. Nur was dort fehlt, wird geschätzt.
+        var size = 3
+        while !guess.isEmpty {
+            let part = Array(guess.prefix(size))
+            guess.removeFirst(part.count)
+            for (n, v) in try await ask(part) { cache[key(n)] = Known(code: nil, micros: v) }
+            step()
+            for n in part where cache[key(n)] == nil {
+                tries[key(n), default: 0] += 1
+                if tries[key(n), default: 0] < 2 { guess.append(n) }
+            }
+            if guess.allSatisfy({ tries[key($0), default: 0] > 0 }) { size = 1 }
+        }
+    }
+
+    private func choose(_ foods: [Food], _ options: [[BLSFood]]) async throws -> [Int: (index: Int, extra: [String: Double])] {
+        let list = foods.enumerated().map { i, f in
+            "\(i + 1). \(f.name) (etwa \(Int(f.kcal)) kcal)\n" + options[i].enumerated().map { "   \($0.offset + 1) = \($0.element.name), \(Int($0.element.kcal)) kcal" }.joined(separator: "\n")
+        }.joined(separator: "\n")
+        return try await Groq.parsed(system: "Du ordnest Lebensmittel Einträgen einer Nährwertdatenbank zu. Antworte nur mit kompaktem JSON.", prompt: """
+        Wähle zu jedem Lebensmittel den Eintrag, der in Art und Zubereitung am besten passt. Passt keiner wirklich, nimm 0.
+        \(list)
+        Schätze dazu je 100 g: se = Selen in µg, chol = Cholin in mg, caf = Koffein in mg.
+        Format: {"foods":[{"n":1,"k":2,"se":10,"chol":20,"caf":0}]}
+        """, maxTokens: 1800) { Self.picks($0, count: foods.count) }
+    }
+
+    nonisolated static func picks(_ data: Data, count: Int) -> [Int: (index: Int, extra: [String: Double])]? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let list = (root["foods"] ?? root.values.first { $0 is [Any] }) as? [Any] else { return nil }
+        var out: [Int: (index: Int, extra: [String: Double])] = [:]
+        for (pos, x) in list.enumerated() {
+            guard let e = x as? [String: Any], let k = number(e["k"]) else { continue }
+            let i = number(e["n"]).map { Int(max(0, min($0, 99))) - 1 } ?? pos
+            guard (0..<count).contains(i), k >= 1, k < 100 else { continue }
+            var extra: [String: Double] = [:]
+            for (id, cap) in [("se", 2000.0), ("chol", 1500), ("caf", 5000)] { if let v = number(e[id]), v > 0 { extra[id] = min(v, cap) } }
+            out[i] = (Int(k) - 1, extra)
+        }
+        return out
+    }
+
+    nonisolated private static func number(_ x: Any?) -> Double? {
+        if let n = x as? NSNumber { return n.doubleValue }
+        if let d = x as? [String: Any] { return number(d["amount"] ?? d["value"] ?? d["v"]) }
+        guard let s = x as? String else { return nil }
+        return s.replacingOccurrences(of: ",", with: ".").split(whereSeparator: { !$0.isNumber && $0 != "." }).first.flatMap { Double($0) }
     }
 
     private func ask(_ names: [String]) async throws -> [(String, [String: Double])] {
@@ -92,12 +180,6 @@ final class MicroAI: ObservableObject {
     /// Liest die Antwort so nachsichtig wie möglich. Ein unbrauchbarer Wert kostet nur diesen einen Wert.
     nonisolated static func read(_ data: Data, _ names: [String]) -> [(String, [String: Double])]? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        func number(_ x: Any?) -> Double? {
-            if let n = x as? NSNumber { return n.doubleValue }
-            if let d = x as? [String: Any] { return number(d["amount"] ?? d["value"] ?? d["v"]) }
-            guard let s = x as? String else { return nil }
-            return s.replacingOccurrences(of: ",", with: ".").split(whereSeparator: { !$0.isNumber && $0 != "." }).first.flatMap { Double($0) }
-        }
         var entries: [[String: Any]] = []
         if let a = (root["foods"] ?? root.values.first { $0 is [Any] }) as? [Any] { entries = a.compactMap { $0 as? [String: Any] } }
         else if let d = root["foods"] as? [String: Any] { entries = d.compactMap { k, v in (v as? [String: Any]).map { ["n": k, "v": $0["v"] ?? $0] } } }
@@ -130,6 +212,18 @@ final class MicroAI: ObservableObject {
             ("als Objekt", #"{"foods":{"1":{"v":{"ca":150}}}}"#, { $0?.first?.0 == "Skyr" }),
             ("falsche Nummer", #"{"foods":[{"n":9,"v":{"ca":150}}]}"#, { $0 == nil }),
             ("abgeschnitten", #"{"foods":[{"n":1,"v":{"ca":1"#, { $0 == nil })]
+        let p = picks(Data(#"{"foods":[{"n":1,"k":2,"se":"10 µg"},{"n":2,"k":0}]}"#.utf8), count: 2)
+        print("SELBSTTEST Auswahl: \(p?[0]?.index == 1 && p?[0]?.extra["se"] == 10 && p?[1] == nil ? "ok" : "FEHLER")")
+        Task {
+            let t = Date(), db = await BLS.ready()
+            print("SELBSTTEST BLS: \(db.count) Einträge, \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+            for q in ["Haferflocken", "Ei, gekocht", "Nudeln, gekocht", "Brokkoli, gedünstet", "Banane"] { print("SELBSTTEST Suche \(q): \(db.search(q, limit: 2).map { "\($0.name) \(Int($0.kcal))" })") }
+            let b = db.exact("Banane")
+            print("SELBSTTEST Banane: \(b?.name ?? "fehlt") ka=\(b?.micros["ka"] ?? 0) b6=\(b?.micros["b6"] ?? 0)")
+        }
+        let off = #"{"product":{"product_name_de":"Knusper","brands":"Muster,X","nutriments":{"energy-kcal_100g":450,"proteins_100g":"8","carbohydrates_100g":64,"fat_100g":16,"sugars_100g":24,"salt_100g":0.5,"iron_100g":0.007},"nova_group":4,"serving_quantity":"40","ingredients_text_de":"Hafer, Zucker","additives_tags":["en:e250"]}}"#
+        let f = try? Barcode.read(Data(off.utf8), "4000000000000")
+        print("SELBSTTEST Barcode: \(f?.name == "Knusper (Muster)" && f?.grams == 40 && f?.addedSugar == 24 && f?.nitrosamines == true && f?.micros?["na"] == 200 && abs((f?.micros?["fe"] ?? 0) - 7) < 0.001 ? "ok" : "FEHLER \(String(describing: f))")")
         for (name, json, ok) in cases { print("SELBSTTEST \(name): \(ok(read(Data(json.utf8), two)) ? "ok" : "FEHLER")") }
     }
 

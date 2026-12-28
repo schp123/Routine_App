@@ -1,1 +1,1 @@
-Behoben: Mikronährstoffe brechen bei unvollständigen KI-Antworten nicht mehr ab.
+Neu: echte Nährwertdatenbank, Barcode, Schnelleintrag, NEM-Check mit Vorrat, Zusammenhänge, Wochenrückblick und Widget.

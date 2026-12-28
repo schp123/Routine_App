@@ -25,7 +25,7 @@ struct RoutineApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { RootView() }.modelContainer(container)
+        WindowGroup { if Self.args.contains("-widget") { WidgetPreview() } else { RootView() } }.modelContainer(container)
     }
 }
 
@@ -71,7 +71,7 @@ struct RootView: View {
         .onChange(of: phase, initial: true) { _, p in
             if p == .active { withAnimation(.easeInOut(duration: 1.2)) { light = .current } }
             if p == .active { Task { await Health.shared.sync(ctx); await VitalsStore.shared.refresh() } }
-            if p == .active || p == .background { Reminders.reschedule(ctx) }
+            if p == .active || p == .background { WidgetBridge.sync(ctx); Reminders.reschedule(ctx) }
         }
     }
 
