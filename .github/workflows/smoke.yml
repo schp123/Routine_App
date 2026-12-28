@@ -3,7 +3,7 @@ name: Simulator-Test
 on:
   push:
     branches: [main, training]
-    paths: ["Sources/**", "project.yml", ".github/workflows/smoke.yml"]
+    paths: ["Sources/**", "Shared/**", "Widget/**", "project.yml", ".github/workflows/smoke.yml"]
   workflow_dispatch:
 
 permissions:
