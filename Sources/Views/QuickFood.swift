@@ -113,7 +113,7 @@ struct FoodSearch: View {
                             Text(f.name).font(T.font(16))
                             Text("\(Fmt.int(f.kcal)) kcal, \(Fmt.one(f.protein)) g Eiweiß, \(Fmt.one(f.carbs)) g Kohlenhydrate, \(Fmt.one(f.fat)) g Fett je 100 g").font(T.font(12)).foregroundStyle(T.muted)
                         }
-                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading).contentShape(Rectangle())
+                        .multilineTextAlignment(.leading).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 64, alignment: .leading).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     Hairline()
