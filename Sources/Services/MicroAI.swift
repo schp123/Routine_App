@@ -90,7 +90,7 @@ final class MicroAI: ObservableObject {
     }
 
     /// Liest die Antwort so nachsichtig wie möglich. Ein unbrauchbarer Wert kostet nur diesen einen Wert.
-    static func read(_ data: Data, _ names: [String]) -> [(String, [String: Double])]? {
+    nonisolated static func read(_ data: Data, _ names: [String]) -> [(String, [String: Double])]? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         func number(_ x: Any?) -> Double? {
             if let n = x as? NSNumber { return n.doubleValue }
@@ -120,7 +120,7 @@ final class MicroAI: ObservableObject {
     }
 
     /// Prüft das Auslesen mit typischen Ausreißern. Läuft nur im Simulator-Test.
-    static func selfTest() {
+    nonisolated static func selfTest() {
         let two = ["Skyr", "Banane"]
         let cases: [(String, String, (([(String, [String: Double])]?) -> Bool))] = [
             ("sauber", #"{"foods":[{"n":1,"v":{"ca":150,"zn":0.5}},{"n":2,"v":{"ka":360}}]}"#, { $0?.count == 2 && $0?[0].1["ca"] == 150 }),
