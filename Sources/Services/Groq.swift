@@ -43,18 +43,28 @@ struct Flag: Decodable {
 enum Groq {
     private static let endpoint = URL(string: "https://api.groq.com/openai/v1/chat/completions")!
 
-    static func json<R: Decodable>(_ type: R.Type, system: String, prompt: String, images: [UIImage] = [], maxSide: CGFloat = 1024, maxTokens: Int = 1500) async throws -> R {
-        let raw = try await call(system: system, prompt: prompt, images: images, maxSide: maxSide, wantsJSON: true, maxTokens: maxTokens)
-        guard let a = raw.firstIndex(of: "{"), let b = raw.lastIndex(of: "}"), a < b,
-              let out = try? JSONDecoder().decode(R.self, from: Data(raw[a...b].utf8)) else {
-            throw AppError("Die KI-Antwort war unvollständig. Bitte noch einmal versuchen.")
-        }
-        return out
+    static func json<R: Decodable>(_ type: R.Type, system: String, prompt: String, images: [UIImage] = [], maxSide: CGFloat = 1024, maxTokens: Int = 2500) async throws -> R {
+        try await parsed(system: system, prompt: prompt, images: images, maxSide: maxSide, maxTokens: maxTokens) { try? JSONDecoder().decode(R.self, from: $0) }
     }
 
+    /// Fragt nach JSON und wiederholt die Frage einmal von selbst, wenn die Antwort nicht lesbar ist.
+    static func parsed<R>(system: String, prompt: String, images: [UIImage] = [], maxSide: CGFloat = 1024, maxTokens: Int, _ read: (Data) -> R?) async throws -> R {
+        for attempt in 0..<2 {
+            do {
+                let raw = try await call(system: system, prompt: prompt, images: images, maxSide: maxSide, wantsJSON: true, maxTokens: maxTokens + attempt * 1000)
+                if let a = raw.firstIndex(of: "{"), let b = raw.lastIndex(of: "}"), a < b, let out = read(Data(raw[a...b].utf8)) { return out }
+            } catch is Incomplete { continue }
+        }
+        throw AppError("Die KI-Antwort war zweimal unvollständig. Bitte noch einmal versuchen.")
+    }
+
+    /// Antwort abgeschnitten, leer oder kein gültiges JSON.
+    private struct Incomplete: Error {}
+
     static func text(system: String, prompt: String) async throws -> String {
-        try await call(system: system, prompt: prompt, images: [], maxSide: 0, wantsJSON: false, maxTokens: 1500)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            return try await call(system: system, prompt: prompt, images: [], maxSide: 0, wantsJSON: false, maxTokens: 2500).trimmingCharacters(in: .whitespacesAndNewlines)
+        } catch is Incomplete { throw AppError("Die KI hat nichts geantwortet. Bitte noch einmal versuchen.") }
     }
 
     private static func call(system: String, prompt: String, images: [UIImage], maxSide: CGFloat, wantsJSON: Bool, maxTokens: Int) async throws -> String {
@@ -78,26 +88,34 @@ enum Groq {
         ]
         if wantsJSON { body["response_format"] = ["type": "json_object"] }
 
-        do {
-            return try await send(body, key: key)
-        } catch let e as HTTPProblem where e.status == 400 && e.message.localizedCaseInsensitiveContains("reasoning") {
-            // Anderes Modell eingestellt, das diese Option nicht kennt.
-            body["reasoning_effort"] = nil
-            do { return try await send(body, key: key) } catch let e as HTTPProblem { throw AppError(e.readable) }
-        } catch let e as HTTPProblem {
-            throw AppError(e.readable)
+        var waited = false
+        while true {
+            do {
+                return try await send(body, key: key)
+            } catch let e as HTTPProblem {
+                if e.status == 400, e.message.localizedCaseInsensitiveContains("validate json") || e.message.localizedCaseInsensitiveContains("failed to generate json") { throw Incomplete() }
+                if e.status == 400, body["reasoning_effort"] != nil, e.message.localizedCaseInsensitiveContains("reasoning") {
+                    // Anderes Modell eingestellt, das diese Option nicht kennt.
+                    body["reasoning_effort"] = nil
+                } else if e.status == 429, !waited, let s = e.retryAfter, s <= 60 {
+                    // Minutenlimit: kurz warten und von selbst weitermachen.
+                    waited = true
+                    try await Task.sleep(for: .seconds(s + 1))
+                } else { throw AppError(e.readable) }
+            }
         }
     }
 
     private struct HTTPProblem: Error {
         let status: Int
         let message: String
+        var retryAfter: Double? = nil
         var readable: String {
             switch status {
             case 401: "Der Groq-Key wird nicht akzeptiert. Prüfe ihn in den Einstellungen."
             case 404: "Groq kennt das eingestellte Modell nicht mehr. Trag in den Einstellungen ein aktuelles ein."
-            case 413: "Das Foto oder die Aufnahme ist für das kostenlose Limit zu groß. Versuch es etwas kleiner oder kürzer."
-            case 429: "Das kostenlose Groq-Limit ist gerade erreicht. Versuch es in einer Minute noch einmal."
+            case 413: "Die Anfrage ist für das kostenlose Groq-Limit zu groß. Versuch es etwas kleiner oder kürzer."
+            case 429: (retryAfter ?? 0) > 60 ? "Das kostenlose Groq-Limit ist erreicht. Es geht in etwa \(Int(((retryAfter ?? 60) / 60).rounded(.up))) Minuten weiter." : "Das kostenlose Groq-Limit ist gerade erreicht. Versuch es in einer Minute noch einmal."
             case 500...: "Groq ist gerade nicht erreichbar. Versuch es später noch einmal."
             default: "Groq meldet einen Fehler (\(status)): \(message)"
             }
@@ -105,7 +123,7 @@ enum Groq {
     }
 
     private struct Reply: Decodable {
-        struct Choice: Decodable { struct Msg: Decodable { let content: String? }; let message: Msg }
+        struct Choice: Decodable { struct Msg: Decodable { let content: String? }; let message: Msg; let finish_reason: String? }
         let choices: [Choice]
     }
     private struct Failure: Decodable { struct E: Decodable { let message: String? }; let error: E? }
@@ -117,9 +135,9 @@ enum Groq {
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let data = try await fetch(req)
-        guard let text = (try? JSONDecoder().decode(Reply.self, from: data))?.choices.first?.message.content, !text.isEmpty else {
-            throw AppError("Die KI hat nichts geantwortet. Bitte noch einmal versuchen.")
-        }
+        let choice = (try? JSONDecoder().decode(Reply.self, from: data))?.choices.first
+        guard let text = choice?.message.content, !text.isEmpty else { throw Incomplete() }
+        if body["response_format"] != nil, choice?.finish_reason == "length" { throw Incomplete() }
         return text
     }
 
@@ -135,7 +153,8 @@ enum Groq {
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             let msg = (try? JSONDecoder().decode(Failure.self, from: data))?.error?.message ?? "unbekannt"
-            throw HTTPProblem(status: status, message: msg)
+            let wait = (resp as? HTTPURLResponse)?.value(forHTTPHeaderField: "retry-after").flatMap(Double.init)
+            throw HTTPProblem(status: status, message: msg, retryAfter: wait)
         }
         return data
     }

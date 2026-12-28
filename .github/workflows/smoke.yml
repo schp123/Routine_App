@@ -56,15 +56,7 @@ jobs:
           }
           xcrun simctl install "$UDID" "$APP"
           NAME=00-warm shot -tab today
-          NAME=01-heute-unten shot -demo -tab today -unten -licht day
-          NAME=02-koerper-mitte shot -demo -tab body -mitte -licht day
-          NAME=03-koerper-unten shot -demo -tab body -unten -licht evening
-          NAME=04-essen-unten shot -demo -tab food -unten -licht day
-          NAME=05-training-unten shot -demo -tab training -unten -licht day
-          NAME=06-coach shot -demo -tab food -coach -licht day
-          NAME=07-einstellungen shot -demo -settings -licht day
-          NAME=08-gewicht shot -demo -tab body -bodyPart weight -licht day
-          NAME=09-naehrstoffe shot -demo -tab food -naehrstoffe -mitte -licht day
+          NAME=01-essen shot -demo -selbsttest -tab food -licht day
           find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
           ls -la shots
 

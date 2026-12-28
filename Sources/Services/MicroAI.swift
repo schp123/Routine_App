@@ -9,6 +9,8 @@ final class MicroAI: ObservableObject {
     @Published private(set) var working = false
     @Published var error: String?
 
+    /// Vergebliche Versuche je Lebensmittel, damit nicht bei jedem Öffnen neu gefragt wird.
+    private var tries: [String: Int] = [:]
     /// Während einer Anfrage kam etwas Neues dazu.
     private var again = false
     private var cache: [String: [String: Double]]
@@ -33,16 +35,32 @@ final class MicroAI: ObservableObject {
         apply(meals, ctx)
         var names: [String] = []
         for f in open where cache[key(f.name)] == nil && !names.contains(where: { key($0) == key(f.name) }) { names.append(f.name) }
+        names = names.filter { tries[key($0), default: 0] < 2 }
         guard !names.isEmpty, AIConfig.hasKey else { return }
         // Kleine Pakete, sonst sprengt die Antwort das kostenlose Minutenlimit.
-        for start in stride(from: 0, to: min(names.count, 20), by: 5) {
-            let part = Array(names[start..<min(start + 5, names.count)])
+        var rest = Array(names.prefix(18)), size = 3
+        while !rest.isEmpty {
+            let part = Array(rest.prefix(size))
+            rest.removeFirst(part.count)
             do {
                 for (n, v) in try await ask(part) { cache[key(n)] = v }
                 try? JSONEncoder().encode(cache).write(to: file, options: [.atomic, .completeFileProtection])
                 apply(meals, ctx)
             } catch { self.error = error.localizedDescription; return }
+            // Was in der Antwort fehlt, kommt am Ende noch einmal einzeln dran.
+            for n in part where cache[key(n)] == nil {
+                tries[key(n), default: 0] += 1
+                if tries[key(n), default: 0] < 2 { rest.append(n) }
+            }
+            if rest.allSatisfy({ tries[key($0), default: 0] > 0 }) { size = 1 }
         }
+        let missing = names.filter { cache[key($0)] == nil && tries[key($0), default: 0] > 1 }
+        if !missing.isEmpty { error = "Keine Nährstoffe gefunden für: \(missing.joined(separator: ", ")). Ein einfacherer Name hilft meistens." }
+    }
+
+    func retry(_ ctx: ModelContext) async {
+        tries = [:]
+        await enrich(ctx)
     }
 
     private func apply(_ meals: [Meal], _ ctx: ModelContext) {
@@ -57,11 +75,9 @@ final class MicroAI: ObservableObject {
         if changed { try? ctx.save() }
     }
 
-    private struct Reply: Decodable { struct F: Decodable { var n: Int; var v: [String: Num?] }; var foods: [F] }
-
     private func ask(_ names: [String]) async throws -> [(String, [String: Double])] {
         let list = Nutrient.all.map { "\($0.id)=\($0.name) in \($0.unit)" }.joined(separator: ", ")
-        let r = try await Groq.json(Reply.self, system: """
+        return try await Groq.parsed(system: """
         Du bist eine Nährwertdatenbank und gibst typische Werte wieder, wie sie im Bundeslebensmittelschlüssel oder bei USDA FoodData Central stehen. Antworte nur mit kompaktem JSON.
         """, prompt: """
         Gib für jedes Lebensmittel die Nährstoffe je 100 g verzehrfertig an, so wie der Name es beschreibt (gekocht, gebraten, roh).
@@ -69,18 +85,52 @@ final class MicroAI: ObservableObject {
         Schlüssel und Einheit: \(list)
         Format: {"foods":[{"n":1,"v":{"a":0,"b1":0.1}}]}
         Lass Nährstoffe weg, die praktisch nicht enthalten sind. Achte genau auf mg und µg. Kochsalz im üblichen Maß mitzählen, wenn das Gericht gesalzen ist.
-        """, maxTokens: 4500)
-        return r.foods.compactMap { f in
-            guard names.indices.contains(f.n - 1) else { return nil }
-            var out: [String: Double] = [:]
-            for (id, raw) in f.v {
-                guard let n = Nutrient.byID[id], let v = raw?.v, v > 0 else { continue }
+        Jeder Wert ist eine reine Zahl ohne Einheit und ohne Zeichen wie „<“. Keine weiteren Texte.
+        """, maxTokens: 2500) { Self.read($0, names) }
+    }
+
+    /// Liest die Antwort so nachsichtig wie möglich. Ein unbrauchbarer Wert kostet nur diesen einen Wert.
+    nonisolated static func read(_ data: Data, _ names: [String]) -> [(String, [String: Double])]? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        func number(_ x: Any?) -> Double? {
+            if let n = x as? NSNumber { return n.doubleValue }
+            if let d = x as? [String: Any] { return number(d["amount"] ?? d["value"] ?? d["v"]) }
+            guard let s = x as? String else { return nil }
+            return s.replacingOccurrences(of: ",", with: ".").split(whereSeparator: { !$0.isNumber && $0 != "." }).first.flatMap { Double($0) }
+        }
+        var entries: [[String: Any]] = []
+        if let a = (root["foods"] ?? root.values.first { $0 is [Any] }) as? [Any] { entries = a.compactMap { $0 as? [String: Any] } }
+        else if let d = root["foods"] as? [String: Any] { entries = d.compactMap { k, v in (v as? [String: Any]).map { ["n": k, "v": $0["v"] ?? $0] } } }
+        else if root["v"] is [String: Any] { entries = [root] }
+        guard !entries.isEmpty else { return nil }
+        var out: [(String, [String: Double])] = []
+        for (pos, e) in entries.enumerated() {
+            let i = number(e["n"]).map { Int(max(-1, min($0, 1000))) - 1 } ?? pos
+            guard names.indices.contains(i) else { continue }
+            var values: [String: Double] = [:]
+            for (id, raw) in (e["v"] ?? e["nutrients"]) as? [String: Any] ?? e {
+                guard let n = Nutrient.byID[id.lowercased()], let v = number(raw), v > 0 else { continue }
                 // Fängt verwechselte Einheiten ab: mehr als das 40-Fache des Tagesziels je 100 g gibt es praktisch nicht.
                 let cap = (n.men ?? 0) * 40
-                out[id] = cap > 0 ? min(v, cap) : min(v, n.unit == "g" ? 100 : 5000)
+                values[n.id] = cap > 0 ? min(v, cap) : min(v, n.unit == "g" ? 100 : 5000)
             }
-            return out.isEmpty ? nil : (names[f.n - 1], out)
+            if !values.isEmpty { out.append((names[i], values)) }
         }
+        return out.isEmpty ? nil : out
+    }
+
+    /// Prüft das Auslesen mit typischen Ausreißern. Läuft nur im Simulator-Test.
+    nonisolated static func selfTest() {
+        let two = ["Skyr", "Banane"]
+        let cases: [(String, String, (([(String, [String: Double])]?) -> Bool))] = [
+            ("sauber", #"{"foods":[{"n":1,"v":{"ca":150,"zn":0.5}},{"n":2,"v":{"ka":360}}]}"#, { $0?.count == 2 && $0?[0].1["ca"] == 150 }),
+            ("Textwerte", #"{"foods":[{"n":"1","v":{"ca":"150 mg","zn":"<0,5","fe":"Spuren","b12":null}}]}"#, { $0?.first?.1 == ["ca": 150, "zn": 0.5] }),
+            ("verschachtelt", #"{"foods":[{"n":2,"v":{"ka":{"amount":360,"unit":"mg"}}}]}"#, { $0?.first?.0 == "Banane" && $0?.first?.1["ka"] == 360 }),
+            ("ohne Hülle", #"{"foods":[{"ca":150},{"ka":360}]}"#, { $0?.count == 2 && $0?[1].0 == "Banane" }),
+            ("als Objekt", #"{"foods":{"1":{"v":{"ca":150}}}}"#, { $0?.first?.0 == "Skyr" }),
+            ("falsche Nummer", #"{"foods":[{"n":9,"v":{"ca":150}}]}"#, { $0 == nil }),
+            ("abgeschnitten", #"{"foods":[{"n":1,"v":{"ca":1"#, { $0 == nil })]
+        for (name, json, ok) in cases { print("SELBSTTEST \(name): \(ok(read(Data(json.utf8), two)) ? "ok" : "FEHLER")") }
     }
 
     // MARK: Etikett von NEMs
