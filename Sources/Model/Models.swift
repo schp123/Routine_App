@@ -72,6 +72,14 @@ final class Item {
         set { microsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
+    // Vorrat (nur NEMs). nil = wird nicht gezählt.
+    var packSize: Double?
+    /// Bestand zum Zeitpunkt stockDate
+    var stockLeft: Double?
+    var stockDate: Date?
+    /// Kapseln, Tabletten oder Gramm pro Einnahme
+    var perDose: Double?
+
     init(name: String, detail: String = "", kind: Kind, slots: [Slot], weekdays: [Int] = [], start: Date = .now, order: Int = 0) {
         self.name = name
         self.detail = detail
@@ -144,9 +152,14 @@ struct Food: Codable, Identifiable, Equatable {
     var micros: [String: Double]?
     /// Für welchen Namen die Werte gelten. Wird das Lebensmittel umbenannt, werden sie neu ermittelt.
     var microName: String?
+    /// Woher die Werte stammen: „bls:“ automatisch zugeordnet, „wahl:“ selbst gewählt, „off:“ Barcode, „ki“ geschätzt.
+    var source: String?
     var validMicros: [String: Double]? { microName == name ? micros : nil }
+    /// Vom Nutzer gezielt hinzugefügt, bleibt bei einer neuen KI-Auswertung stehen.
+    var picked: Bool { source?.hasPrefix("wahl:") == true || source?.hasPrefix("off:") == true }
+    var blsCode: String? { source.flatMap { $0.hasPrefix("bls:") ? String($0.dropFirst(4)) : $0.hasPrefix("wahl:") ? String($0.dropFirst(5)) : nil } }
 
-    enum CodingKeys: String, CodingKey { case name, grams, kcal, protein, carbs, fat, nitrosamines, acrolein, addedSugar, processed, micros, microName }
+    enum CodingKeys: String, CodingKey { case name, grams, kcal, protein, carbs, fat, nitrosamines, acrolein, addedSugar, processed, micros, microName, source }
 }
 
 struct Macros: Equatable {
@@ -173,6 +186,7 @@ final class Meal {
     var title: String = ""
     var photoFile: String?
     var foodsData: Data = Data()
+    var favorite: Bool = false
 
     init(date: Date, title: String, photoFile: String?, foods: [Food]) {
         self.date = date

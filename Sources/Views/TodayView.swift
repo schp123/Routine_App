@@ -43,6 +43,8 @@ struct TodayView: View {
                 }
             }
             if isToday {
+                WeekCard()
+                SupplementCard()
                 if vitals.hasAny { VitalsCard(open: openBody) }
                 CoachCard(area: .today)
             }

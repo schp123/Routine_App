@@ -39,6 +39,15 @@ enum RoutineLogic {
         set(true, hit, day: day, checks: checks, in: ctx)
     }
 
+    /// Hakt die gleichnamige Mahlzeit der Routine ab und meldet, welche es war.
+    @discardableResult
+    static func completeMeal(_ title: String, day: Date, in ctx: ModelContext) -> Due? {
+        let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? [], checks = (try? ctx.fetch(FetchDescriptor<Check>())) ?? []
+        guard let d = due(items, on: day).first(where: { $0.item.kind == .meal && $0.item.name == title && !isDone($0, day: day, checks: checks) }) else { return nil }
+        set(true, d, day: day, checks: checks, in: ctx)
+        return d
+    }
+
     /// Wie oft ein Eintrag im Zeitraum fällig war und wie oft er erledigt wurde.
     static func adherence(_ item: Item, from: Date, to: Date, checks: [Check]) -> (done: Int, due: Int) {
         let mine = Set(checks.filter { $0.itemID == item.id }.map { $0.day + $0.slotRaw })

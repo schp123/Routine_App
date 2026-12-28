@@ -60,7 +60,7 @@ struct SettingsView: View {
             Hairline()
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Deine Daten")
-                Text("Fotos und Einträge liegen nur auf diesem iPhone und, falls eingeschaltet, in deinem iCloud-Backup. An Groq geht nur das Foto, der Text oder die Sprachaufnahme, die du gerade auswerten lässt, außerdem die Namen deiner Lebensmittel für die Mikronährstoffe und deine Werte, wenn du den Coach fragst. Wenn du die App löschst, sind die Daten weg.").font(T.font(14)).foregroundStyle(T.muted)
+                Text("Fotos und Einträge liegen nur auf diesem iPhone und, falls eingeschaltet, in deinem iCloud-Backup. An Groq geht nur das Foto, der Text oder die Sprachaufnahme, die du gerade auswerten lässt, außerdem die Namen deiner Lebensmittel für die Mikronährstoffe und deine Werte, wenn du den Coach fragst. Beim Scannen geht nur die Barcode-Nummer an Open Food Facts. Wenn du die App löschst, sind die Daten weg.").font(T.font(14)).foregroundStyle(T.muted)
                 if !faces.isEmpty {
                     Button("\(faces.count) alte Gesichtsfotos löschen", role: .destructive) { confirmFaces = true }
                         .font(T.font(14)).foregroundStyle(T.danger).frame(minHeight: 48)
@@ -71,6 +71,7 @@ struct SettingsView: View {
                             }
                         }
                 }
+                Text("Nährwerte: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, Karlsruhe, DOI 10.25826/Data20251217-134202-0, CC BY 4.0, gekürzt und umgerechnet. Produkte: Open Food Facts, ODbL.").font(T.font(12)).foregroundStyle(T.muted)
                 Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "–")").font(T.font(12)).foregroundStyle(T.muted)
             }
         }

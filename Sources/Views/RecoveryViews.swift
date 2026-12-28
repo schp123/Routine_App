@@ -90,6 +90,7 @@ struct RecoveryCards: View {
                 }
             }
         }
+        InsightCard()
         Card {
             CardTitle("Verbindungen")
             line("Apple Health", on ? "Verbunden" : "Schritte, Energie, Schlaf, Puls", done: on) { Task { await store.connectHealth() } }

@@ -7,6 +7,9 @@ struct MealStart: Identifiable {
     var day: Date
     var due: String?
     var meal: Meal?
+    enum Mode { case scan, search }
+    /// Öffnet direkt Barcode oder Suche.
+    var mode: Mode?
 }
 
 struct FoodView: View {
@@ -32,6 +35,7 @@ struct FoodView: View {
             } else { Room(ground: 192) }
         } content: {
             Card { MacroRow(macros: sum, showKcal: false) }
+            QuickFood(day: day, meals: meals, suggestion: suggestion) { editor = $0 }
             NutrientCard(day: day, meals: meals)
             if list.isEmpty { Card { Text("Noch nichts erfasst. Mach ein Foto vom Teller oder sag einfach, was du gegessen hast.").font(T.font(16)) } }
             ForEach(list.reversed()) { m in Card { row(m) } }
@@ -40,6 +44,8 @@ struct FoodView: View {
         .sheet(item: $editor) { MealEditor(start: $0) }
         .onAppear {
             if ProcessInfo.processInfo.arguments.contains("-neu") { editor = MealStart(title: "Abendessen", day: .now) }
+            if ProcessInfo.processInfo.arguments.contains("-suche") { editor = MealStart(title: "Abendessen", day: .now, mode: .search) }
+            if ProcessInfo.processInfo.arguments.contains("-barcode") { editor = MealStart(title: "Abendessen", day: .now, mode: .scan) }
             if ProcessInfo.processInfo.arguments.contains("-meal"), let m = meals.first { editor = MealStart(title: m.title, day: m.date, meal: m) }
         }
         .sheet(item: $feelFor) { FeelEditor(day: $0.date, preselected: $0.id) }
@@ -106,6 +112,8 @@ struct FoodView: View {
             }
             .buttonStyle(.plain)
             HStack {
+                Button { m.favorite.toggle(); try? ctx.save() } label: { Image(systemName: m.favorite ? "star.fill" : "star").font(.system(size: 16)).frame(width: 32, height: 48, alignment: .leading).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityLabel(m.favorite ? "Favorit entfernen" : "Als Favorit merken")
                 if !states.isEmpty {
                     Text("Danach: " + states.map { ([$0.levelTitle] + $0.states).joined(separator: ", ") }.joined(separator: "; ")).font(T.font(14)).foregroundStyle(T.muted)
                     Spacer()
@@ -161,6 +169,10 @@ struct MealEditor: View {
     @State private var loaded = false
     @State private var confirmDelete = false
     @State private var speaking = false
+    @State private var scanning = false
+    @State private var searching = false
+    @State private var remap: Food?
+    @State private var bls: BLS?
 
     var body: some View {
         SheetFrame(title: start.meal == nil ? "Mahlzeit" : "Bearbeiten") {
@@ -187,6 +199,14 @@ struct MealEditor: View {
                 Button("Aus Text berechnen", action: describe)
                     .buttonStyle(OutlineButton()).disabled(busy || speaking || trimmed.isEmpty)
             }
+            VStack(alignment: .leading, spacing: 8) {
+                SectionTitle("Oder einzeln hinzufügen")
+                HStack(spacing: 8) {
+                    Button("Barcode scannen") { scanning = true }.buttonStyle(OutlineButton())
+                    Button("Suchen") { searching = true }.buttonStyle(OutlineButton())
+                }
+                .disabled(busy || speaking)
+            }
             if busy { HStack(spacing: 8) { ProgressView(); Text("KI schätzt die Mengen").foregroundStyle(T.muted) } }
             if let error { ErrorNote(text: error) }
             if !foods.isEmpty {
@@ -200,8 +220,8 @@ struct MealEditor: View {
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading).well()
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    SectionTitle("Erkannt")
-                    Text("Die Mengen sind geschätzt. Passe sie an, wenn etwas nicht stimmt.").font(T.font(14)).foregroundStyle(T.muted).padding(.bottom, 8)
+                    SectionTitle("Lebensmittel")
+                    Text("Mengen vom Foto sind geschätzt. Tippe auf die Zahl, um sie zu ändern.").font(T.font(14)).foregroundStyle(T.muted).padding(.bottom, 8)
                     ForEach($foods) { $f in foodRow($f) }
                 }
             }
@@ -214,6 +234,17 @@ struct MealEditor: View {
         }
         .interactiveDismissDisabled(busy || speaking)
         .onAppear(perform: load)
+        .task { bls = await BLS.ready() }
+        .sheet(isPresented: $scanning) { BarcodeSheet { foods.append($0) } }
+        .sheet(isPresented: $searching) { FoodSearch { foods.append($0.food()) } }
+        .sheet(item: $remap) { f in
+            FoodSearch(title: "Anders zuordnen", query: f.name) { hit in
+                guard let i = foods.firstIndex(where: { $0.id == f.id }) else { return }
+                let new = hit.food(grams: f.grams)
+                foods[i].kcal = new.kcal; foods[i].protein = new.protein; foods[i].carbs = new.carbs; foods[i].fat = new.fat
+                foods[i].micros = new.micros; foods[i].microName = foods[i].name; foods[i].source = new.source
+            }
+        }
         .confirmationDialog("Mahlzeit löschen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
                 guard let m = start.meal else { return }
@@ -241,15 +272,20 @@ struct MealEditor: View {
                     Toggle("Nitrosamine möglich", isOn: flag(f.nitrosamines))
                     Toggle("Acrolein möglich", isOn: flag(f.acrolein))
                     Toggle("Stark verarbeitet", isOn: flag(f.processed))
+                    Button("Anders zuordnen") { remap = f.wrappedValue }
                 } label: {
                     Image(systemName: f.wrappedValue.rating?.grade.symbol ?? "circle").font(.system(size: 15))
                         .foregroundStyle(f.wrappedValue.rating?.grade.color ?? T.muted).frame(width: 32, height: 48, alignment: .leading)
                 }
                 .accessibilityLabel("Bewertung \(f.wrappedValue.name): \(f.wrappedValue.rating?.grade.title ?? "keine")")
-                TextField("Lebensmittel", text: f.name).font(T.font(16))
+                VStack(alignment: .leading, spacing: 0) {
+                    TextField("Lebensmittel", text: f.name).font(T.font(16))
+                    if let o = origin(f.wrappedValue) { Text(o).font(T.font(12)).foregroundStyle(T.muted).lineLimit(1) }
+                }
+                .frame(minHeight: 56)
                 Button { f.wrappedValue.grams = max(0, f.wrappedValue.grams - 10) } label: { Image(systemName: "minus").frame(width: 48, height: 48) }
                     .accessibilityLabel("\(f.wrappedValue.name): weniger")
-                Text("\(Fmt.int(f.wrappedValue.grams)) g").font(T.font(16, .medium)).frame(width: 64)
+                GramField(grams: f.grams, name: f.wrappedValue.name)
                 Button { f.wrappedValue.grams += 10 } label: { Image(systemName: "plus").frame(width: 48, height: 48) }
                     .accessibilityLabel("\(f.wrappedValue.name): mehr")
                 Button { let id = f.wrappedValue.id; foods.removeAll { $0.id == id } } label: { Image(systemName: "xmark").font(.system(size: 12)).foregroundStyle(T.muted).frame(width: 40, height: 48) }
@@ -257,6 +293,12 @@ struct MealEditor: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private func origin(_ f: Food) -> String? {
+        if f.source?.hasPrefix("off:") == true { return "Vom Barcode" }
+        if let c = f.blsCode { return bls?.food(code: c).map { $0.name == f.name ? "Datenbank" : "Datenbank: \($0.name)" } }
+        return f.source == "ki" ? "Geschätzt" : nil
     }
 
     private func flag(_ b: Binding<Bool?>) -> Binding<Bool> {
@@ -268,13 +310,17 @@ struct MealEditor: View {
         loaded = true
         title = start.title
         if let m = start.meal { foods = m.foods; photo = PhotoStore.load(m.photoFile) }
+        scanning = start.mode == .scan; searching = start.mode == .search
     }
 
     private func run(_ job: @escaping () async throws -> [Food]) {
         busy = true; error = nil
         Task {
             defer { busy = false }
-            do { foods = try await job() } catch { self.error = error.localizedDescription }
+            do {
+                let new = try await job()
+                foods = foods.filter(\.picked) + (await MicroAI.shared.grounded(new))
+            } catch { self.error = error.localizedDescription }
         }
     }
 
@@ -295,17 +341,29 @@ struct MealEditor: View {
                 ctx.insert(Meal(date: when, title: title, photoFile: file, foods: foods))
                 try ctx.save()
                 if let due = start.due { RoutineLogic.completeFirst(.meal, preferred: due, day: start.day, in: ctx) }
-                else { completeByName() }
+                else { RoutineLogic.completeMeal(title, day: start.day, in: ctx) }
                 if today { Reminders.askAfterMeal(title) }
             }
             dismiss()
         } catch { self.error = error.localizedDescription }
     }
+}
 
-    /// Vom Reiter „Essen“ aus: hakt den gleichnamigen Eintrag der Routine mit ab.
-    private func completeByName() {
-        let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? []
-        guard let d = RoutineLogic.due(items, on: start.day).first(where: { $0.item.kind == .meal && $0.item.name == title }) else { return }
-        RoutineLogic.completeFirst(.meal, preferred: d.id, day: start.day, in: ctx)
+/// Menge in Gramm, direkt eintippbar.
+private struct GramField: View {
+    @Binding var grams: Double
+    let name: String
+    @State private var text = ""
+    @FocusState private var on: Bool
+    var body: some View {
+        HStack(spacing: 4) {
+            TextField("0", text: $text).keyboardType(.numberPad).multilineTextAlignment(.trailing).focused($on).font(T.font(16, .medium)).accessibilityLabel("\(name), Menge in Gramm")
+            Text("g").font(T.font(16, .medium))
+        }
+        .frame(width: 64, height: 48)
+        .onAppear { text = "\(Int(grams))" }
+        .onChange(of: text) { _, t in if on { grams = min(Double(t.filter(\.isNumber)) ?? 0, 3000) } }
+        .onChange(of: grams) { _, g in if !on { text = "\(Int(g))" } }
+        .onChange(of: on) { _, f in if !f { text = "\(Int(grams))" } }
     }
 }

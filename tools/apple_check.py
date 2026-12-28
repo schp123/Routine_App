@@ -1,4 +1,4 @@
-"""Prüft vor dem TestFlight-Upload lesend, ob bei Apple alles angelegt ist, und ermittelt die Team-ID."""
+"""Prüft vor dem TestFlight-Upload, ob bei Apple alles angelegt ist, legt bei Bedarf die App-ID des Widgets an und ermittelt die Team-ID."""
 import json, os, re, time, urllib.error, urllib.request
 import jwt
 
@@ -13,6 +13,17 @@ def get(path, token):
     req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, headers={"Authorization": f"Bearer {token}"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
+
+
+def add_widget_id(token):
+    body = json.dumps({"data": {"type": "bundleIds", "attributes": {"identifier": BUNDLE + ".widget", "name": "Routine Widget", "platform": "IOS"}}}).encode()
+    req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/bundleIds", data=body, method="POST",
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req, timeout=30).close()
+        note("notice", "App-ID für das Widget angelegt.")
+    except urllib.error.HTTPError as e:
+        note("warning", f"App-ID für das Widget ließ sich nicht anlegen ({e.code}).")
 
 
 def main():
@@ -36,6 +47,9 @@ def main():
         hint = {401: "Schlüssel-ID, Issuer-ID und .p8-Datei passen nicht zusammen.", 403: "Der Schlüssel hat zu wenig Rechte oder bei Apple ist eine Vereinbarung offen."}.get(e.code, "")
         note("error", f"Apple antwortet mit {e.code}. {hint}")
         return out
+
+    if mine and not any(b["attributes"]["identifier"] == BUNDLE + ".widget" for b in ids):
+        add_widget_id(token)
 
     team = os.environ.get("TEAM_ID", "").strip()
     if not team:

@@ -47,9 +47,22 @@ enum Demo {
             for i in f.indices { f[i].micros = mic[f[i].name]; f[i].microName = f[i].name }
             m.foods = f
         }
-        training(ctx)
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("-selbsttest") { MicroAI.selfTest() }
+        d3.packSize = 90; d3.stockLeft = 5; d3.stockDate = .now
+        ctx.insert({ let i = Item(name: "Eisen", detail: "1 Tablette", kind: .supplement, slots: [.morning], start: Date().adding(days: -60), order: 1); i.symbol = .init(shape: .bottle, mark: "Fe", cap: "#7A2E22"); i.micros = ["fe": 14]; return i }())
+        for i in 1...50 {
+            let late = i % 3 == 0, d = Date().adding(days: -i)
+            func at(_ h: Int) -> Date { Calendar.app.date(bySettingHour: h, minute: 10, second: 0, of: d)! }
+            var oats = Food(name: "Haferflocken", grams: 80, kcal: 348, protein: 13, carbs: 56, fat: 7), chicken = foods[0]
+            oats.micros = ["fiber": 10, "mg": 130, "fe": 4]; oats.microName = oats.name; oats.source = "bls:C133000"
+            chicken.micros = mic["Hähnchenbrust"]; chicken.microName = chicken.name; chicken.grams = 200
+            let m = Meal(date: at(8), title: "Frühstück", photoFile: nil, foods: [oats])
+            if i == 5 { m.favorite = true }
+            ctx.insert(m)
+            ctx.insert(Meal(date: at(late ? 21 : 18), title: "Abendessen", photoFile: nil, foods: [chicken]))
+        }
+        if args.contains("-woche") { WeekGoal.current = WeekGoal(kind: .steps, days: 5, limit: 8000, week: Date().monday.dayKey) }
+        training(ctx) { MicroAI.selfTest() }
         if args.contains("-foto") { lunch.photoFile = try? PhotoStore.save(plate()) }
         if args.contains("-fertig") {
             let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? []

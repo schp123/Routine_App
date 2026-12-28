@@ -153,11 +153,11 @@ final class VitalsStore: ObservableObject {
 
     private static func demo() -> [String: DayVitals] {
         var out: [String: DayVitals] = [:]
-        for i in 0..<40 {
+        for i in 0..<60 {
             let w = sin(Double(i) * 1.7), u = cos(Double(i) * 0.9)
             var d = DayVitals()
             d.steps = i == 0 ? 6240 : 8200 + w * 2600; d.active = i == 0 ? 410 : 540 + w * 150; d.basal = 1780
-            d.hrv = i == 0 ? 38 : 52 + u * 6; d.hrvSource = "Fitbit"; d.restingHR = i == 0 ? 61 : 55 + w * 2
+            d.hrv = i == 0 ? 38 : 52 + u * 6 - ((i + 1) % 3 == 0 ? 11 : 0); d.hrvSource = "Fitbit"; d.restingHR = i == 0 ? 61 : 55 + w * 2
             d.asleep = i == 0 ? 372 : 430 + u * 35; d.deep = 68 + w * 12; d.rem = 92 + u * 14; d.light = (d.asleep ?? 0) - (d.deep ?? 0) - (d.rem ?? 0); d.awake = 31
             let day = Date().adding(days: -i).startOfDay
             d.wake = day.addingTimeInterval(6.8 * 3600); d.bed = d.wake?.addingTimeInterval(-((d.asleep ?? 0) + 31) * 60)

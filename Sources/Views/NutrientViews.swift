@@ -34,7 +34,7 @@ struct NutrientCard: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            if ai.working { HStack(spacing: 8) { ProgressView(); Text("KI ergänzt Mikronährstoffe").font(T.font(14)).foregroundStyle(T.muted) } }
+            if ai.working { HStack(spacing: 8) { ProgressView(); Text("Nährstoffe werden zugeordnet").font(T.font(14)).foregroundStyle(T.muted) } }
             if let e = ai.error, !ai.working {
                 ErrorNote(text: e)
                 Button("Noch einmal versuchen") { Task { await ai.retry(ctx) } }.buttonStyle(OutlineButton())
@@ -77,7 +77,7 @@ struct NutrientSheet: View {
                     VStack(spacing: 16) { ForEach(Nutrient.all.filter { $0.group == g }) { n in row(n, x, p) } }
                 }
             }
-            Text("Werte aus Essen sind Schätzungen der KI, Werte aus NEMs stammen vom Etikett. Richtwerte: DGE, bei EPA/DHA und Cholin EFSA. Obergrenzen: EFSA, bei Natrium DGE. Vitamin D gilt ohne Sonne auf der Haut. Bei Kupfer, Mangan, Chrom und Molybdän gilt der untere Wert des DGE-Bereichs, bei Zink mittlere Phytatzufuhr.")
+            Text("Lebensmittel: Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut (CC BY 4.0), und Open Food Facts. Welcher Eintrag passt, wählt die KI. Selen, Cholin, Koffein und alles, was dort fehlt, sind Schätzungen. NEMs: Etikett. Richtwerte: DGE, bei EPA/DHA und Cholin EFSA. Obergrenzen: EFSA, bei Natrium DGE. Vitamin D gilt ohne Sonne auf der Haut. Bei Kupfer, Mangan, Chrom und Molybdän gilt der untere Wert des DGE-Bereichs, bei Zink mittlere Phytatzufuhr.")
                 .font(T.font(12)).foregroundStyle(T.muted)
         }
     }

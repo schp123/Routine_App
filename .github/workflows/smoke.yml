@@ -31,6 +31,17 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath dd CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 build > sim-build.log 2>&1 || { grep -E "error:|note:" sim-build.log | head -40; mkdir -p shots; grep -E -B2 -A6 "error:" sim-build.log | head -200 > shots/build-errors.txt; exit 1; }
 
+      # Ausgelieferte Version bauen, um das Update mit vorhandenen Daten zu prüfen.
+      - name: Vorversion bauen
+        if: github.ref_name != 'main'
+        run: |
+          git fetch -q --depth 1 origin tag build-21
+          git worktree add ../alt build-21
+          cd ../alt && bash tools/xcodegen.sh
+          xcodebuild -project Routine.xcodeproj -scheme Routine -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath dd CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 build | tail -3
+
       - name: Starten & Screenshots
         if: success()
         run: |
@@ -54,9 +65,19 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/$NAME.png"
             if ! xcrun simctl spawn "$UDID" launchctl list | grep -q de.egler.routine; then echo "CRASH bei $NAME" | tee -a shots/crashes.txt; fi
           }
+          NAME=00-vor-update shot -tab today
           xcrun simctl install "$UDID" "$APP"
-          NAME=00-warm shot -tab today
-          NAME=01-essen shot -demo -selbsttest -tab food -licht day
+          NAME=01-nach-update shot -tab today
+          NAME=02-selbsttest-essen shot -demo -selbsttest -tab food -unten -licht day
+          NAME=03-schnell shot -demo -tab food -mitte -licht day
+          NAME=04-suche shot -demo -tab food -suche -licht day
+          NAME=05-barcode shot -demo -tab food -barcode -licht day
+          NAME=06-mahlzeit shot -demo -tab food -meal -unten -licht day
+          NAME=07-nem shot -demo -tab today -nem -licht day
+          NAME=08-heute shot -demo -tab today -mitte -woche-aus -licht day
+          NAME=09-woche shot -demo -tab today -woche -licht evening
+          NAME=10-zusammenhang shot -demo -tab body -unten -licht day
+          NAME=11-widget shot -demo -widget
           find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
           ls -la shots
 

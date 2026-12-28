@@ -8,6 +8,7 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
+    TEAM_PREFIX: ""
 targets:
   Routine:
     type: application
@@ -15,6 +16,9 @@ targets:
     scheme: {}
     sources:
       - Sources
+      - Shared
+    dependencies:
+      - target: RoutineWidget
     info:
       path: Sources/Info.plist
       properties:
@@ -36,10 +40,15 @@ targets:
         NSHealthShareUsageDescription: Liest Gewicht, Körperfett, Schritte, Energieverbrauch, Schlaf, Puls, HRV, Atmung und Sauerstoff für deine Übersicht und den Coach.
         NSHealthUpdateUsageDescription: Routine schreibt nichts in Apple Health, die App liest nur.
         ITSAppUsesNonExemptEncryption: false
+        KeychainPrefix: $(TEAM_PREFIX)
     entitlements:
       path: Routine.entitlements
       properties:
         com.apple.developer.healthkit: true
+        # Der erste Eintrag bleibt der bisherige Schlüsselbund der App, der zweite gehört App und Widget gemeinsam.
+        keychain-access-groups:
+          - $(TEAM_PREFIX)de.egler.routine
+          - $(TEAM_PREFIX)de.egler.routine.shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.egler.routine
@@ -47,3 +56,40 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  RoutineWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - Shared
+      - Sources/Fonts
+      - Sources/Model/Models.swift
+      - Sources/Support/Fmt.swift
+      - Sources/Support/PackSymbol.swift
+      - Sources/Support/Theme.swift
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Routine
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: de
+        KeychainPrefix: $(TEAM_PREFIX)
+        UIAppFonts:
+          - HankenGrotesk_400Regular.ttf
+          - HankenGrotesk_500Medium.ttf
+          - HankenGrotesk_600SemiBold.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: RoutineWidget.entitlements
+      properties:
+        keychain-access-groups:
+          - $(TEAM_PREFIX)de.egler.routine.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.egler.routine.widget
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
