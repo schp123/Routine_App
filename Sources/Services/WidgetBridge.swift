@@ -8,7 +8,7 @@ enum WidgetBridge {
     static func sync(_ ctx: ModelContext) {
         let args = ProcessInfo.processInfo.arguments
         guard !args.contains("-demo") || args.contains("-widget") else { return }
-        let ticks = Share.pending
+        let ticks = WidgetStore.pending
         let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? []
         if !ticks.isEmpty {
             for t in ticks where items.contains(where: { $0.id == t.itemID }) {
@@ -22,7 +22,7 @@ enum WidgetBridge {
             }
             // Erst nach dem Speichern verwerfen, sonst gingen Haken verloren.
             guard (try? ctx.save()) != nil else { return }
-            Share.pending = []
+            WidgetStore.pending = []
         }
         let checks = (try? ctx.fetch(FetchDescriptor<Check>())) ?? []
         var out: [String: [WidgetEntryItem]] = [:]
@@ -32,8 +32,8 @@ enum WidgetBridge {
                 WidgetEntryItem(itemID: $0.item.id, slot: $0.slot, name: $0.item.name, detail: $0.item.detail, symbol: $0.item.symbol, done: RoutineLogic.isDone($0, day: day, checks: checks))
             }
         }
-        guard out != Share.days || !ticks.isEmpty else { return }
-        Share.days = out
+        guard out != WidgetStore.days || !ticks.isEmpty else { return }
+        WidgetStore.days = out
         WidgetCenter.shared.reloadAllTimelines()
     }
 }

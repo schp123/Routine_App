@@ -16,18 +16,18 @@ struct WidgetPreview: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(hex: "#8FA0AA"))
         .onAppear {
-            Share.pending = []
+            WidgetStore.pending = []
             WidgetBridge.sync(ctx)
-            let day = Date().dayKey, before = Share.days[day] ?? []
+            let day = Date().dayKey, before = WidgetStore.days[day] ?? []
             if let open = before.first(where: { !$0.done }) {
-                Share.tick(open.id, day: day)
-                let queued = Share.pending.count
+                WidgetStore.tick(open.id, day: day)
+                let queued = WidgetStore.pending.count
                 WidgetBridge.sync(ctx)
                 let id = open.itemID
                 let n = (try? ctx.fetch(FetchDescriptor<Check>(predicate: #Predicate { $0.itemID == id && $0.day == day })))?.count ?? 0
-                print("SELBSTTEST Widget: \(queued == 1 && n == 1 && Share.pending.isEmpty && Share.days[day]?.first { $0.id == open.id }?.done == true ? "ok" : "FEHLER \(queued) \(n)")")
+                print("SELBSTTEST Widget: \(queued == 1 && n == 1 && WidgetStore.pending.isEmpty && WidgetStore.days[day]?.first { $0.id == open.id }?.done == true ? "ok" : "FEHLER \(queued) \(n)")")
             } else { print("SELBSTTEST Widget: FEHLER leer") }
-            items = Share.days[day] ?? []
+            items = WidgetStore.days[day] ?? []
         }
     }
 }

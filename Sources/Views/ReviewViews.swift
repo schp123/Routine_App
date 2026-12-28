@@ -38,7 +38,9 @@ struct SupplementSheet: View {
     @Query private var checks: [Check]
     @AppStorage("hiddenVersion") private var version = 0
     @State private var editing: Item?
-    @State private var a = "", b = "", text = ""
+    @State private var a = ""
+    @State private var b = ""
+    @State private var text = ""
 
     var body: some View {
         let _ = version

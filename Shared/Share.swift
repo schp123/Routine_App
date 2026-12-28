@@ -21,7 +21,7 @@ struct WidgetTick: Codable, Equatable {
 }
 
 /// Gemeinsamer Speicher von App und Widget: geschützter Schlüsselbund auf diesem iPhone, ohne Server.
-enum Share {
+enum WidgetStore {
     private static let prefix = Bundle.main.object(forInfoDictionaryKey: "KeychainPrefix") as? String ?? ""
 
     static var days: [String: [WidgetEntryItem]] { get { read("days") ?? [:] } set { write(newValue, "days") } }

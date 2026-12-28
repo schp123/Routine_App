@@ -11,7 +11,7 @@ struct TickIntent: AppIntent {
     init() {}
     init(entry: String, day: String) { self.entry = entry; self.day = day }
     func perform() async throws -> some IntentResult {
-        Share.tick(entry, day: day)
+        WidgetStore.tick(entry, day: day)
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }

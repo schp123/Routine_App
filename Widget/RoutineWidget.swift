@@ -7,10 +7,10 @@ struct Provider: TimelineProvider {
                                          .init(itemID: "2", slot: .evening, name: "Magnesium", detail: "1 Beutel", symbol: SymbolSpec(shape: .sachet, mark: "Mg"), done: false)])
     }
     func getSnapshot(in context: Context, completion: @escaping (RoutineEntry) -> Void) {
-        completion(context.isPreview ? placeholder(in: context) : RoutineEntry(date: .now, items: Share.days[Date().dayKey] ?? []))
+        completion(context.isPreview ? placeholder(in: context) : RoutineEntry(date: .now, items: WidgetStore.days[Date().dayKey] ?? []))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<RoutineEntry>) -> Void) {
-        let all = Share.days
+        let all = WidgetStore.days
         // Wechselt von selbst mit der Tageszeit und um Mitternacht.
         var dates = [Date()]
         for d in 0..<3 { for h in [0, 11, 17] { if let t = Calendar.app.date(bySettingHour: h, minute: 0, second: 0, of: Date().adding(days: d)), t > .now { dates.append(t) } } }
