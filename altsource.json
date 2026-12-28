@@ -17,12 +17,12 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "1.20",
-          "buildVersion": "20",
-          "date": "2026-12-27T23:06:22Z",
-          "localizedDescription": "Neu: Mikronährstoffe, Schritte, Schlaf, HRV, Belastung, Fitbit und KI-Coach.",
-          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-20/Routine.ipa",
-          "size": 1812899,
+          "version": "1.21",
+          "buildVersion": "21",
+          "date": "2026-12-28T07:15:36Z",
+          "localizedDescription": "Behoben: Mikronährstoffe brechen bei unvollständigen KI-Antworten nicht mehr ab.",
+          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-21/Routine.ipa",
+          "size": 1826240,
           "minOSVersion": "17.0"
         }
       ],
