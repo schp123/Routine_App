@@ -121,7 +121,10 @@ struct FoodSearch: View {
             }
             Text("Quelle: Max Rubner-Institut, Bundeslebensmittelschlüssel 4.0 (CC BY 4.0)").font(T.font(12)).foregroundStyle(T.muted)
         }
-        .onAppear { focus = query.isEmpty }
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-suche") { query = "Lachs gebraten" }
+            focus = query.isEmpty
+        }
         .task(id: query) {
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
@@ -139,15 +142,15 @@ struct BarcodeSheet: View {
     @State private var code = ""
     @State private var busy = false
     @State private var error: String?
-    @State private var camera = false
+    @State private var camera: Bool?
 
     var body: some View {
         SheetFrame(title: "Barcode") {
-            if camera {
+            if camera == true {
                 CodeScanner { c in if !busy, code != c { code = c; Task { await look(c) } } }
                     .frame(height: 280).rounded().accessibilityLabel("Kamera für Barcodes")
                 Text("Halte den Barcode ins Bild.").font(T.font(14)).foregroundStyle(T.muted)
-            } else {
+            } else if camera == false {
                 Text("Die Kamera steht nicht bereit. Erlaube sie in den iPhone-Einstellungen oder tippe die Nummer ein.").foregroundStyle(T.muted)
             }
             LineField(label: "Nummer unter dem Barcode", text: $code, hint: "z. B. 4006381333931").keyboardType(.numberPad)
@@ -158,7 +161,7 @@ struct BarcodeSheet: View {
             Button("Suchen") { Task { await look(code) } }.buttonStyle(PrimaryButton()).disabled(busy || code.count < 8)
         }
         .task {
-            guard DataScannerViewController.isSupported else { return }
+            guard DataScannerViewController.isSupported else { camera = false; return }
             if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined { _ = await AVCaptureDevice.requestAccess(for: .video) }
             camera = DataScannerViewController.isAvailable
         }

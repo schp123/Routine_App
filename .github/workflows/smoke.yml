@@ -65,19 +65,19 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/$NAME.png"
             if ! xcrun simctl spawn "$UDID" launchctl list | grep -q de.egler.routine; then echo "CRASH bei $NAME" | tee -a shots/crashes.txt; fi
           }
+          NAME=00-warm shot -tab today
           NAME=00-vor-update shot -tab today
           xcrun simctl install "$UDID" "$APP"
           NAME=01-nach-update shot -tab today
-          NAME=02-selbsttest-essen shot -demo -selbsttest -tab food -unten -licht day
-          NAME=03-schnell shot -demo -tab food -mitte -licht day
+          NAME=02-a shot -demo -selbsttest -tab food -unten -licht day
+          NAME=02-b shot -demo -tab food -unten -licht day
+          NAME=02-c shot -demo -selbsttest -tab food -licht day
           NAME=04-suche shot -demo -tab food -suche -licht day
-          NAME=05-barcode shot -demo -tab food -barcode -licht day
-          NAME=06-mahlzeit shot -demo -tab food -meal -unten -licht day
           NAME=07-nem shot -demo -tab today -nem -licht day
-          NAME=08-heute shot -demo -tab today -mitte -woche-aus -licht day
-          NAME=09-woche shot -demo -tab today -woche -licht evening
-          NAME=10-zusammenhang shot -demo -tab body -unten -licht day
-          NAME=11-widget shot -demo -widget
+          NAME=12-produkt shot -demo -tab today -edit -unten -licht day
+          NAME=13-nem-unten shot -demo -tab today -nem -unten -licht day
+          sleep 20
+          ls -la ~/Library/Logs/DiagnosticReports | tail -5 | tee shots/reports.txt
           find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
           ls -la shots
 

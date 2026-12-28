@@ -80,7 +80,7 @@ enum SupplementCheck {
         let items = active(all)
         var out: [Notice] = []
         func add(_ id: String, _ l: Notice.Level, _ title: String, _ text: String) { out.append(Notice(id: id, level: l, title: title, text: text)) }
-        func list(_ i: [Item]) -> String { i.map(\.name).joined(separator: " und ") }
+        func list(_ i: [Item]) -> String { i.map(\.name).formatted(.list(type: .and).locale(Fmt.de)) }
 
         // Mengen: auch der stärkste Einnahmetag muss unter der Grenze bleiben.
         for n in Nutrient.all {
@@ -105,7 +105,7 @@ enum SupplementCheck {
             let now = items.filter { $0.slots.contains(slot) }
             for (a, b, why) in pairs {
                 guard let x = now.first(where: { Substance.byID[a]!.isIn($0) }), let y = now.first(where: { Substance.byID[b]!.isIn($0) && $0.id != x.id }) else { continue }
-                add("pair-\(a)-\(b)", .warn, "\(x.name) und \(y.name) trennen", "Du nimmst beide \(slot.title.lowercased()). \(why)")
+                add("pair-\(a)-\(b)", .warn, "\(x.name) und \(y.name) trennen", "\(slot.title): \(Substance.byID[a]!.name) aus „\(x.name)“ und \(Substance.byID[b]!.name) aus „\(y.name)“. \(why)")
             }
             for r in own where matches(r.a, now) != nil {
                 guard let x = matches(r.a, now), let y = now.first(where: { $0.id != x.id && hit(r.b, $0) }) else { continue }

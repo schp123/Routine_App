@@ -86,7 +86,7 @@ struct RoutineWidgetView: View {
         VStack(alignment: .leading, spacing: 8) {
             if entry.open.isEmpty { finished } else {
                 HStack {
-                    Text(entry.open[0].slot.title).font(T.font(16, .medium))
+                    Text("Noch offen").font(T.font(16, .medium))
                     Spacer()
                     Text("\(entry.done) von \(entry.items.count)").font(T.font(12)).foregroundStyle(T.muted)
                 }
