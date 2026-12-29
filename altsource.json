@@ -17,12 +17,12 @@
       "category": "lifestyle",
       "versions": [
         {
-          "version": "1.23",
-          "buildVersion": "23",
-          "date": "2026-12-28T19:19:47Z",
-          "localizedDescription": "Behoben: Grundumsatz wird immer berechnet und angezeigt.",
-          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-23/Routine.ipa",
-          "size": 2806106,
+          "version": "1.24",
+          "buildVersion": "24",
+          "date": "2026-12-29T08:42:11Z",
+          "localizedDescription": "Neu: Blutwerte, Medikamente im NEM-Check, Training an Apple Health und Pausentimer auf dem Sperrbildschirm.",
+          "downloadURL": "https://github.com/schp123/Routine_App/releases/download/build-24/Routine.ipa",
+          "size": 3059465,
           "minOSVersion": "17.0"
         }
       ],
