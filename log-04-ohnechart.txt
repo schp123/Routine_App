@@ -1,0 +1,4 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+SELBSTTEST Detail wird geöffnet
+SELBSTTEST Detail offen, App reagiert
+de.egler.routine: 22517
