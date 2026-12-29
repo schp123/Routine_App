@@ -121,6 +121,8 @@ enum LabParser {
         guard let (m, r, _) = best else { return nil }
         // Der Wert steht hinter dem Namen, Zusätze wie „(25-OH)“ gehören noch zum Namen.
         var rest = String(s[r.upperBound...]).replacingOccurrences(of: #"\([^)]*\)"#, with: " ", options: .regularExpression)
+        // Ziffer, die direkt am Namen klebt, z. B. „Vitamin D3“
+        rest = rest.replacingOccurrences(of: #"^[0-9](?![0-9.,])"#, with: " ", options: .regularExpression)
         for extra in ["25-oh", "d3", "d2", "b12", "(d3)"] { rest = rest.replacingOccurrences(of: extra, with: " ") }
         var unit: String?
         for u in (m.units + ["mmol/mol"]).sorted(by: { $0.count > $1.count }) {
@@ -176,6 +178,7 @@ enum LabParser {
             t("Ferritin i.S. 30-400 ng/ml 12,5 -", "ferritin", 12.5, "ng/ml", 30, 400),
             t("25-OH-Vitamin D3   18,4 ng/ml   30,0 – 100,0", "vitd", 18.4, "ng/ml", 30, 100),
             t("Vitamin D (25-OH) 62 nmol/l > 50", "vitd", 62, "nmol/l", 50, nil),
+            t("Vitamin D3 (25-OH) 41 nmol/l 50 - 125", "vitd", 41, "nmol/l", 50, 125),
             t("Vitamin B12 312 pg/ml 197 - 771", "b12", 312, "pg/ml", 197, 771),
             t("Holotranscobalamin (aktives B12) 48 pmol/l >35", "holotc", 48, "pmol/l", 35, nil),
             t("LDL-Cholesterin 131 mg/dl < 116", "ldl", 131, "mg/dl", nil, 116),

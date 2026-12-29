@@ -34,7 +34,7 @@ struct LabSheet: View {
     @AppStorage("coachLabs") private var coach = false
     @AppStorage("sex") private var sex = ""
     @State private var adding = ProcessInfo.processInfo.arguments.contains("-befund")
-    @State private var detail: Marker? = ProcessInfo.processInfo.arguments.contains("-marker") ? Marker.byID["vitd"] : nil
+    @State private var detail: Marker?
 
     var body: some View {
         let _ = sex
@@ -74,6 +74,11 @@ struct LabSheet: View {
         } footer: { Button("Werte hinzufügen") { adding = true }.buttonStyle(PrimaryButton()) }
         .sheet(isPresented: $adding) { LabEntrySheet() }
         .sheet(item: $detail) { LabDetail(marker: $0) }
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("-marker") else { return }
+            try? await Task.sleep(for: .seconds(3))
+            detail = Marker.byID["vitd"]
+        }
     }
 }
 

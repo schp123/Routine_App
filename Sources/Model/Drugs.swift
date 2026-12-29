@@ -23,7 +23,7 @@ struct DrugClass: Identifiable {
         .init(id: "ksparing", name: "Kaliumsparendes Mittel", words: ["spironolacton", "eplerenon", "amilorid", "triamteren", "finerenon"]),
         .init(id: "thiazid", name: "Entwässerungsmittel (Thiazid)", words: ["hydrochlorothiazid", "hct", "chlortalidon", "indapamid", "xipamid"]),
         .init(id: "metformin", name: "Metformin", words: ["metformin", "glucophage", "janumet"]),
-        .init(id: "ppi", name: "Magensäureblocker", words: ["prazol", "pantozol", "nexium", "antra"]),
+        .init(id: "ppi", name: "Magensäureblocker", words: ["omeprazol", "pantoprazol", "lansoprazol", "rabeprazol", "pantozol", "nexium", "antramups"]),
         .init(id: "serotonin", name: "Antidepressivum oder Triptan", words: ["citalopram", "cipralex", "sertralin", "zoloft", "fluoxetin", "paroxetin", "fluvoxamin", "venlafaxin", "duloxetin", "cymbalta", "vortioxetin", "moclobemid", "tranylcypromin", "clomipramin", "amitriptylin", "tramadol", "triptan"]),
         .init(id: "pill", name: "Hormonelle Verhütung", words: ["ethinylestradiol", "levonorgestrel", "desogestrel", "dienogest", "drospirenon", "antibabypille", "die pille", "nuvaring", "maxim", "slinda", "cerazette"]),
         .init(id: "statin", name: "Cholesterinsenker (Statin)", words: ["simvastatin", "atorvastatin", "rosuvastatin", "pravastatin", "fluvastatin", "lovastatin", "pitavastatin", "sortis"]),
@@ -83,7 +83,7 @@ enum DrugCheck {
                     let shared = m.slots.filter(s.slots.contains)
                     if r.together, shared.isEmpty { continue }
                     let when = r.together ? "Beides ist \(shared[0].title.lowercased()) eingeplant. " : ""
-                    out.append(Notice(id: "rx-\(m.id)-\(s.id)-\(sub.id)", level: r.level, title: r.together ? "\(m.name) und \(s.name) trennen" : "\(m.name) und \(s.name)", text: "\(s.name) enthält \(sub.name). \(when)\(r.text)"))
+                    out.append(Notice(id: "rx-\(m.id)-\(s.id)-\(sub.id)", level: r.level, title: r.together ? "\(m.name) und \(s.name) trennen" : "\(m.name) und \(s.name)", text: (s.name.localizedCaseInsensitiveContains(sub.name) ? "" : "\(s.name) enthält \(sub.name). ") + "\(when)\(r.text)"))
                 }
             }
             if ids.contains("thyroxin") { out.append(Notice(id: "rx-empty-\(m.id)", level: .info, title: "\(m.name) nüchtern", text: "Mindestens 30 Minuten vor dem Frühstück, nur mit Leitungswasser. Kaffee und Milch stören die Aufnahme.")) }
@@ -110,7 +110,7 @@ enum DrugCheck {
             has([i("Atorvastatin", .medication, [.evening]), i("Roter Reis", .supplement, [.evening])], .alert, "Monacolin"),
             has([i("Doxycyclin", .medication, [.morning]), i("Zink", .supplement, [.morning], ["zn": 15])], .alert, "Antibiotikum"),
             has([i("Fantasiol", .medication, [.morning])], .info, "keine Regeln"),
-            DrugClass.all.filter { $0.isIn(i("Nystatin", .medication, [.day])) }.isEmpty, DrugClass.all.filter { $0.isIn(i("Nasenspray", .medication, [.day])) }.isEmpty]
+            DrugClass.all.filter { $0.isIn(i("Nystatin", .medication, [.day])) }.isEmpty, DrugClass.all.filter { $0.isIn(i("Aripiprazol", .medication, [.day])) }.isEmpty]
         print("SELBSTTEST Medikamente: \(checks.allSatisfy { $0 } ? "ok" : "FEHLER \(checks.enumerated().filter { !$0.element }.map(\.offset))")")
     }
 }
