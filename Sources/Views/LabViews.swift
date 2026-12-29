@@ -76,8 +76,11 @@ struct LabSheet: View {
         .sheet(item: $detail) { LabDetail(marker: $0) }
         .task {
             guard ProcessInfo.processInfo.arguments.contains("-marker") else { return }
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(12))
+            print("SELBSTTEST Detail wird geöffnet")
             detail = Marker.byID["vitd"]
+            try? await Task.sleep(for: .seconds(4))
+            print("SELBSTTEST Detail offen, App reagiert")
         }
     }
 }
@@ -116,7 +119,7 @@ struct LabDetail: View {
                     Text(last.state.title + ", " + spanText(span)).foregroundStyle(last.state == .ok ? T.muted : T.danger).font(T.font(14))
                 }
             }
-            if list.count > 1 {
+            if list.count > 1, !ProcessInfo.processInfo.arguments.contains("-ohnechart") {
                 Chart {
                     if let first = list.first, let last = list.last {
                         RectangleMark(xStart: .value("Von", first.date), xEnd: .value("Bis", last.date), yStart: .value("Unten", span.low ?? 0), yEnd: .value("Oben", span.high ?? (list.map(\.value).max() ?? 0) * 1.1))
