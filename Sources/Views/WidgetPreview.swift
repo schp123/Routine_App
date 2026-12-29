@@ -14,6 +14,8 @@ struct WidgetPreview: View {
             RoutineWidgetView(entry: e, family: .accessoryRectangular).frame(width: 160, height: 72)
             RoutineWidgetView(entry: e, family: .accessoryCircular).frame(width: 72, height: 72)
         }
+        .overlay(alignment: .top) { RestLiveView(state: .init(start: .now, end: .now.addingTimeInterval(90), next: "Beinpresse, Satz 3"), title: "Unterkörper", over: false).background(T.ink).clipShape(T.shape(24)).padding(.horizontal, 16) }
+        .overlay(alignment: .bottom) { RestLiveView(state: .init(start: .now, end: .now, next: "Beinpresse, Satz 3"), title: "Unterkörper", over: true).background(T.ink).clipShape(T.shape(24)).padding(.horizontal, 16) }
         .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(hex: "#8FA0AA"))
         .onAppear {
             WidgetStore.pending = []

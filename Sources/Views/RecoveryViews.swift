@@ -89,6 +89,7 @@ struct RecoveryCards: View {
                 }
             }
         }
+        LabCard()
         InsightCard()
         Card {
             CardTitle("Verbindungen")
@@ -177,6 +178,7 @@ struct EnergyCard: View {
     @ObservedObject private var store = VitalsStore.shared
     @Query private var meals: [Meal]
     @Query private var weights: [Weight]
+    @Query private var workouts: [Workout]
     // Damit sich die Karte sofort ändert, wenn die Angaben eingetragen werden.
     @AppStorage("sex") private var sex = ""
     @AppStorage("birthYear") private var birthYear = 0
@@ -184,7 +186,7 @@ struct EnergyCard: View {
     @State private var edit = false
 
     var body: some View {
-        let _ = (sex, birthYear, height, weights.count)
+        let _ = (sex, birthYear, height, weights.count, workouts.compactMap(\.kcalExtra).count)
         let data = CoachData(ctx), missing = data.missingForBMR
         let eaten = Intake.day(.now, meals: meals, items: [], checks: []).macros.kcal
         Card {
@@ -200,6 +202,7 @@ struct EnergyCard: View {
                 VStack(spacing: 8) {
                     line("Grundumsatz bis jetzt", Fmt.int(b.basal))
                     line(b.move == .fromSteps ? "Bewegung, aus Schritten geschätzt" : "Bewegung", b.move == .none ? "keine Daten" : Fmt.int(b.active))
+                    if b.training > 0 { line("Krafttraining, geschätzt", Fmt.int(b.training)) }
                     Hairline()
                     line("Verbraucht", Fmt.int(b.total), strong: true)
                     line("Gegessen", Fmt.int(eaten))

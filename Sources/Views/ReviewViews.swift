@@ -5,17 +5,18 @@ import SwiftData
 struct SupplementCard: View {
     @Query(sort: \Item.order) private var items: [Item]
     @Query private var checks: [Check]
+    @Query private var labs: [LabValue]
     @AppStorage("hiddenVersion") private var version = 0
     @State private var open = ProcessInfo.processInfo.arguments.contains("-nem")
 
     var body: some View {
         let _ = version
-        let list = SupplementCheck.run(items).filter { !SupplementCheck.hidden.contains($0.id) }
+        let list = SupplementCheck.run(items, labs: labs).filter { !SupplementCheck.hidden.contains($0.id) }
         let loud = list.filter { $0.level != .info }
-        let low = SupplementCheck.active(items).compactMap { i in i.daysLeft(checks).map { (i, $0) } }.filter { $0.1 <= 7 }.sorted { $0.1 < $1.1 }
-        if !SupplementCheck.active(items).isEmpty {
+        let low = SupplementCheck.stocked(items).compactMap { i in i.daysLeft(checks).map { (i, $0) } }.filter { $0.1 <= 7 }.sorted { $0.1 < $1.1 }
+        if !SupplementCheck.stocked(items).isEmpty {
             Card {
-                CardTitle("Deine NEMs", trailing: loud.isEmpty ? "Alles in Ordnung" : loud.count == 1 ? "1 Hinweis" : "\(loud.count) Hinweise")
+                CardTitle(DrugCheck.active(items).isEmpty ? "Deine NEMs" : "NEMs und Medikamente", trailing: loud.isEmpty ? "Alles in Ordnung" : loud.count == 1 ? "1 Hinweis" : "\(loud.count) Hinweise")
                 ForEach(low, id: \.0.id) { i, d in
                     Label(d == 0 ? "\(i.name) ist leer" : d == 1 ? "\(i.name) reicht noch 1 Tag" : "\(i.name) reicht noch \(d) Tage", systemImage: "shippingbox").font(T.font(14, .medium))
                 }
@@ -36,6 +37,7 @@ extension Notice.Level {
 struct SupplementSheet: View {
     @Query(sort: \Item.order) private var items: [Item]
     @Query private var checks: [Check]
+    @Query private var labs: [LabValue]
     @AppStorage("hiddenVersion") private var version = 0
     @State private var editing: Item?
     @State private var a = ""
@@ -44,7 +46,7 @@ struct SupplementSheet: View {
 
     var body: some View {
         let _ = version
-        let all = SupplementCheck.run(items), hidden = SupplementCheck.hidden
+        let all = SupplementCheck.run(items, labs: labs), hidden = SupplementCheck.hidden
         let shown = all.filter { !hidden.contains($0.id) }
         SheetFrame(title: "NEM-Check") {
             if shown.isEmpty { Text("Nichts auffällig. Mengen und Zeiten passen zusammen.").font(T.font(16)) }
@@ -61,7 +63,7 @@ struct SupplementSheet: View {
             }
             Hairline()
             SectionTitle("Vorrat")
-            ForEach(SupplementCheck.active(items)) { i in
+            ForEach(SupplementCheck.stocked(items)) { i in
                 Button { editing = i } label: {
                     HStack(spacing: 16) {
                         ItemSymbol(item: i).frame(width: 32, height: 32).padding(4).well()
@@ -94,6 +96,7 @@ struct SupplementSheet: View {
                 a = ""; b = ""; text = ""; version += 1
             }
             .buttonStyle(OutlineButton()).disabled(a.isEmpty || b.isEmpty || a == b || text.trimmingCharacters(in: .whitespaces).isEmpty)
+            Text("Geprüft werden NEMs untereinander und NEMs gegen Medikamente, aber nicht Medikamente untereinander. Ändere Medikamente nie ohne ärztliche Rücksprache.").font(T.font(12)).foregroundStyle(T.muted)
             Text("Die Hinweise gelten für gesunde Erwachsene und ersetzen keine Beratung. Obergrenzen: EFSA. Bei Schwangerschaft, Erkrankungen oder Medikamenten gelten oft strengere Werte.").font(T.font(12)).foregroundStyle(T.muted)
         }
         .sheet(item: $editing) { ProductEditor(item: $0) }

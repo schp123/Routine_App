@@ -161,7 +161,7 @@ struct ItemSymbol: View {
     let item: Item
     var body: some View {
         switch item.kind {
-        case .supplement, .care: PackSymbol(spec: item.symbol)
+        case .supplement, .medication, .care: PackSymbol(spec: item.symbol)
         default: ActivitySymbol(kind: item.kind)
         }
     }

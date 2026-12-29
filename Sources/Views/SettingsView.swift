@@ -13,6 +13,10 @@ struct SettingsView: View {
     @ObservedObject private var vitals = VitalsStore.shared
     @ObservedObject private var google = GoogleHealth.shared
     @State private var fitbit = false
+    @State private var sportNote: String?
+    @AppStorage("workoutsToHealth") private var toHealth = false
+    @AppStorage("medsVisible") private var medsVisible = false
+    @AppStorage("coachLabs") private var coachLabs = false
     @AppStorage("remindersOn") private var remindersOn = false
     @AppStorage("askAfterMeal") private var askAfterMeal = false
     @AppStorage("visionModel") private var vision = ""
@@ -38,8 +42,31 @@ struct SettingsView: View {
                 if let m = health.message { Text(m).font(T.font(14)) }
                 Text(vitalsOn ? "Schritte, Energie, Schlaf und Puls kommen aus Apple Health." : "Schritte, Energie, Schlaf und Puls sind noch nicht freigegeben.").font(T.font(14)).foregroundStyle(T.muted).padding(.top, 8)
                 Button(vitalsOn ? "Jetzt abgleichen" : "Schritte und Schlaf freigeben") { Task { await vitals.connectHealth() } }.buttonStyle(OutlineButton())
+                Toggle(isOn: Binding(get: { toHealth }, set: { v in
+                    if v { Task { sportNote = await WorkoutHealth.shared.enable(ctx) } } else { WorkoutHealth.shared.disable(); sportNote = nil }
+                })) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Trainings an Apple Health geben").font(T.font(14, .semibold))
+                        Text("Ab heute, mit Dauer und geschätzten Kalorien").font(T.font(14)).foregroundStyle(T.muted)
+                    }
+                }
+                .padding(.vertical, 8)
+                if let sportNote { Text(sportNote).font(T.font(14)) }
                 Button(google.connected ? "Fitbit-Verbindung verwalten" : "Fitbit direkt verbinden (HRV)") { fitbit = true }.buttonStyle(OutlineButton())
                 if let m = vitals.message { Text(m).font(T.font(14)) }
+            }
+            Hairline()
+            Toggle(isOn: $medsVisible) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Medikamente mit Namen zeigen").font(T.font(14, .semibold))
+                    Text("Gilt für Widget und Erinnerungen. Sonst steht dort nur „Medikament“.").font(T.font(14)).foregroundStyle(T.muted)
+                }
+            }
+            Toggle(isOn: $coachLabs) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Coach darf Blutwerte und Medikamente nutzen").font(T.font(14, .semibold))
+                    Text("Nur dann gehen sie bei einer Frage an Groq").font(T.font(14)).foregroundStyle(T.muted)
+                }
             }
             Hairline()
             VStack(alignment: .leading, spacing: 0) {
@@ -60,7 +87,7 @@ struct SettingsView: View {
             Hairline()
             VStack(alignment: .leading, spacing: 8) {
                 SectionTitle("Deine Daten")
-                Text("Fotos und Einträge liegen nur auf diesem iPhone und, falls eingeschaltet, in deinem iCloud-Backup. An Groq geht nur das Foto, der Text oder die Sprachaufnahme, die du gerade auswerten lässt, außerdem die Namen deiner Lebensmittel für die Mikronährstoffe und deine Werte, wenn du den Coach fragst. Beim Scannen geht nur die Barcode-Nummer an Open Food Facts. Wenn du die App löschst, sind die Daten weg.").font(T.font(14)).foregroundStyle(T.muted)
+                Text("Fotos und Einträge liegen nur auf diesem iPhone und, falls eingeschaltet, in deinem iCloud-Backup. An Groq geht nur das Foto, der Text oder die Sprachaufnahme, die du gerade auswerten lässt, außerdem die Namen deiner Lebensmittel für die Mikronährstoffe und deine Werte, wenn du den Coach fragst. Beim Scannen geht nur die Barcode-Nummer an Open Food Facts. Laborbefunde liest das iPhone selbst, sie werden nicht verschickt. Wenn du die App löschst, sind die Daten weg.").font(T.font(14)).foregroundStyle(T.muted)
                 if !faces.isEmpty {
                     Button("\(faces.count) alte Gesichtsfotos löschen", role: .destructive) { confirmFaces = true }
                         .font(T.font(14)).foregroundStyle(T.danger).frame(minHeight: 48)

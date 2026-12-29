@@ -21,14 +21,14 @@ enum Recognize {
 
     static func product(_ image: UIImage) async throws -> ScannedProduct {
         let r = try await Groq.json(ProductReply.self, system: """
-        Du liest Verpackungen von Nahrungsergänzungsmitteln und Kosmetik. Antworte nur mit JSON.
+        Du liest Verpackungen von Nahrungsergänzungsmitteln, Arzneimitteln und Kosmetik. Antworte nur mit JSON.
         Erfinde nichts: Was du nicht lesen kannst, bleibt ein leerer String.
         """, prompt: """
         Beschreibe das Hauptprodukt auf dem Foto als JSON:
         {
          "name": "kurzer Name vom Etikett mit Wirkstoff und Konzentration, ohne Werbetext, höchstens 24 Zeichen",
          "detail": "Produktart auf Deutsch, höchstens 14 Zeichen, z. B. Serum, Nachtcreme, Kapseln",
-         "category": "supplement oder care",
+         "category": "supplement, medication (zugelassenes Arzneimittel) oder care (Kosmetik)",
          "shape": "tube | dropper | pump | jar | bottle | tub | sachet | stick",
          "mark": "Kürzel aus 1 bis 3 Zeichen, z. B. D3, Mg, C, Re, 50",
          "cap_color": "Farbe des Deckels als #RRGGBB",
@@ -43,7 +43,7 @@ enum Recognize {
         return ScannedProduct(
             name: name,
             detail: String((r.detail ?? "").prefix(20)),
-            kind: r.category == "care" ? .care : .supplement,
+            kind: r.category == "care" ? .care : r.category == "medication" ? .medication : .supplement,
             symbol: SymbolSpec(shape: PackShape(rawValue: r.shape ?? "") ?? .bottle,
                                mark: String((mark.isEmpty ? String(name.prefix(2)) : mark).prefix(3)),
                                cap: hex(r.cap_color, "#111111"), body: hex(r.body_color, "#FFFFFF"), label: hex(r.label_color, "#FFFFFF")))

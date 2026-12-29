@@ -1,1 +1,1 @@
-Behoben: Grundumsatz wird immer berechnet und angezeigt.
+Neu: Blutwerte, Medikamente im NEM-Check, Training an Apple Health und Pausentimer auf dem Sperrbildschirm.

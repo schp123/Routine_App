@@ -10,7 +10,7 @@ struct RoutineApp: App {
     init() {
         let demo = Self.args.contains("-demo")
         let schema = Schema([Item.self, Check.self, Meal.self, Shot.self, Weight.self, Review.self, Feel.self,
-                             Exercise.self, Plan.self, Workout.self])
+                             Exercise.self, Plan.self, Workout.self, LabValue.self])
         // Ordner vorab anlegen, sonst meldet die Datenbank beim ersten Start Fehler.
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         do {
@@ -21,6 +21,7 @@ struct RoutineApp: App {
         let ctx = container.mainContext
         if demo { Demo.fill(ctx) } else { RoutineLogic.removeFaceData(ctx); RoutineLogic.seedIfNeeded(ctx) }
         UNUserNotificationCenter.current().delegate = Foreground.shared
+        RestControl.handler = { s in if s == 0 { WorkoutSession.shared.stopRest() } else { WorkoutSession.shared.shiftRest(s) } }
         if !demo || Self.args.contains("-workout") { WorkoutSession.shared.resume(ctx) }
     }
 
@@ -70,7 +71,7 @@ struct RootView: View {
         .sheet(isPresented: $adding) { ProductEditor(item: nil) }
         .onChange(of: phase, initial: true) { _, p in
             if p == .active { withAnimation(.easeInOut(duration: 1.2)) { light = .current } }
-            if p == .active { Task { await Health.shared.sync(ctx); await VitalsStore.shared.refresh() } }
+            if p == .active { WorkoutSession.shared.tidyLive(); Task { await Health.shared.sync(ctx); await WorkoutHealth.shared.sync(ctx); await VitalsStore.shared.refresh() } }
             if p == .active || p == .background { WidgetBridge.sync(ctx); Reminders.reschedule(ctx) }
         }
     }

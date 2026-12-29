@@ -28,8 +28,8 @@ enum WidgetBridge {
         var out: [String: [WidgetEntryItem]] = [:]
         for d in 0..<3 {
             let day = Date().adding(days: d)
-            out[day.dayKey] = RoutineLogic.due(items.filter { $0.kind == .supplement || $0.kind == .care }, on: day).map {
-                WidgetEntryItem(itemID: $0.item.id, slot: $0.slot, name: $0.item.name, detail: $0.item.detail, symbol: $0.item.symbol, done: RoutineLogic.isDone($0, day: day, checks: checks))
+            out[day.dayKey] = RoutineLogic.due(items.filter { [.supplement, .medication, .care].contains($0.kind) }, on: day).map {
+                WidgetEntryItem(itemID: $0.item.id, slot: $0.slot, name: $0.item.publicName, detail: $0.item.masked ? "" : $0.item.detail, symbol: $0.item.masked ? SymbolSpec() : $0.item.symbol, done: RoutineLogic.isDone($0, day: day, checks: checks))
             }
         }
         guard out != WidgetStore.days || !ticks.isEmpty else { return }

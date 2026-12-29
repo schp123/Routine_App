@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UserNotifications
 import AudioToolbox
+import ActivityKit
 
 /// Das laufende Training. Jede Änderung wird sofort gespeichert, damit beim Schließen der App nichts verloren geht.
 @MainActor
@@ -29,6 +30,7 @@ final class WorkoutSession: ObservableObject {
             restTotal = UserDefaults.standard.integer(forKey: "restTotal")
             restEnd = t
             watch()
+            showLive()
         }
     }
 
@@ -64,6 +66,7 @@ final class WorkoutSession: ObservableObject {
         try? ctx.save()
         RoutineLogic.completeFirst(.training, day: w.start, in: ctx)
         clear()
+        Task { await WorkoutHealth.shared.sync(ctx) }
         return w
     }
 
@@ -105,6 +108,7 @@ final class WorkoutSession: ObservableObject {
     func stopRest() {
         ticker?.cancel()
         restEnd = nil
+        tidyLive()
         UserDefaults.standard.removeObject(forKey: "restEnd")
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
     }
@@ -114,6 +118,7 @@ final class WorkoutSession: ObservableObject {
         UserDefaults.standard.set(d, forKey: "restEnd")
         UserDefaults.standard.set(restTotal, forKey: "restTotal")
         watch()
+        showLive()
     }
 
     private func watch() {
@@ -123,10 +128,30 @@ final class WorkoutSession: ObservableObject {
             try? await Task.sleep(for: .seconds(max(0, t.timeIntervalSinceNow)))
             guard !Task.isCancelled else { return }
             // Bei geöffneter App vibriert sie selbst, sonst meldet sich die Mitteilung.
-            if UIApplication.shared.applicationState == .active { AudioServicesPlayAlertSound(1007) }
+            let open = UIApplication.shared.applicationState == .active
+            if open { AudioServicesPlayAlertSound(1007) }
             restEnd = nil
+            // Gesperrt bleibt „Pause vorbei“ stehen, bis es weitergeht.
+            if open { tidyLive() }
             UserDefaults.standard.removeObject(forKey: "restEnd")
         }
+    }
+
+    // MARK: Sperrbildschirm
+
+    private func showLive() {
+        guard let end = restEnd, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let state = RestAttributes.ContentState(start: min(end.addingTimeInterval(-Double(restTotal)), .now), end: end, next: next ?? "Weiter geht's.")
+        // Nach Ablauf zeichnet iOS die Anzeige von selbst neu.
+        let content = ActivityContent(state: state, staleDate: end)
+        if let a = Activity<RestAttributes>.activities.first(where: { $0.activityState == .active || $0.activityState == .stale }) { Task { await a.update(content) } }
+        else { _ = try? Activity.request(attributes: RestAttributes(title: workout?.title ?? "Training"), content: content) }
+    }
+
+    /// Räumt die Anzeige weg, wenn keine Pause mehr läuft.
+    func tidyLive() {
+        guard restEnd == nil else { return }
+        for a in Activity<RestAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
     }
 
     private func notify() {

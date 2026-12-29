@@ -14,11 +14,12 @@ enum Slot: String, CaseIterable, Identifiable, Codable {
 }
 
 enum Kind: String, CaseIterable, Identifiable, Codable {
-    case supplement, care, training, meal, mirrorPhoto
+    case supplement, medication, care, training, meal, mirrorPhoto
     var id: String { rawValue }
     var title: String {
         switch self {
         case .supplement: "NEM"
+        case .medication: "Medikament"
         case .care: "Pflege"
         case .training: "Training"
         case .meal: "Mahlzeit"
@@ -72,7 +73,7 @@ final class Item {
         set { microsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
-    // Vorrat (nur NEMs). nil = wird nicht gezählt.
+    // Vorrat (NEMs und Medikamente). nil = wird nicht gezählt.
     var packSize: Double?
     /// Bestand zum Zeitpunkt stockDate
     var stockLeft: Double?

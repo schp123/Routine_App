@@ -135,6 +135,12 @@ final class Workout {
     var end: Date?
     var note: String = ""
     var entriesData: Data = Data()
+    /// Geschätzter Verbrauch ohne Grundumsatz
+    var kcal: Double?
+    /// Davon noch nicht von Uhr oder Armband gemessen
+    var kcalExtra: Double?
+    /// An Apple Health übergeben
+    var healthDone: Bool = false
 
     init(title: String, planID: String?, start: Date = .now, entries: [WorkoutEntry]) {
         self.title = title

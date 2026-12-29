@@ -27,7 +27,7 @@ struct ProductEditor: View {
     @State private var confirmDelete = false
     @State private var loaded = false
 
-    private var isProduct: Bool { kind == .supplement || kind == .care }
+    private var isProduct: Bool { kind == .supplement || kind == .medication || kind == .care }
     private let week: [(Int, String)] = [(2, "Mo"), (3, "Di"), (4, "Mi"), (5, "Do"), (6, "Fr"), (7, "Sa"), (1, "So")]
 
     var body: some View {
@@ -36,7 +36,7 @@ struct ProductEditor: View {
             LineField(label: "Name", text: $name, hint: isProduct ? "z. B. Vitamin D3" : "Name")
             LineField(label: "Zusatz", text: $detail, hint: isProduct ? "z. B. 1 Kapsel" : "Optional")
             if isProduct {
-                choice("Art", [Kind.supplement, .care].map { k in (k.title, kind == k, { kind = k }) })
+                choice("Art", [Kind.supplement, .medication, .care].map { k in (k.title, kind == k, { kind = k }) })
                 LineField(label: "Kürzel auf dem Symbol", text: Binding(get: { symbol.mark }, set: { symbol.mark = String($0.prefix(3)) }), hint: "z. B. D3")
                 VStack(alignment: .leading, spacing: 8) {
                     SectionTitle("Form")
@@ -49,7 +49,9 @@ struct ProductEditor: View {
                     .padding(.top, 8)
                 }
             }
-            if kind == .supplement { LabelEditor(values: $micros, serving: detail); StockEditor(pack: $pack, dose: $dose, left: $left) }
+            if kind == .supplement { LabelEditor(values: $micros, serving: detail) }
+            if kind == .medication { Text("Trag Name und Wirkstoff ein, zum Beispiel „L-Thyroxin 75“. Dann prüft der NEM-Check die Wechselwirkungen mit deinen NEMs.").font(T.font(14)).foregroundStyle(T.muted) }
+            if kind == .supplement || kind == .medication { StockEditor(pack: $pack, dose: $dose, left: $left) }
             choice("Wann", Slot.allCases.map { s in
                 (s.title, slots.contains(s), { if slots.contains(s) { slots.remove(s) } else { slots.insert(s) } })
             })
@@ -177,7 +179,7 @@ struct ProductEditor: View {
     private func save() {
         let target: Item
         if let item { target = item } else {
-            let order = (items.filter { $0.kind == .supplement || $0.kind == .care }.map(\.order).max() ?? -1) + 1
+            let order = (items.filter { $0.kind == .supplement || $0.kind == .medication || $0.kind == .care }.map(\.order).max() ?? -1) + 1
             target = Item(name: "", kind: kind, slots: [], order: min(order, 99))
             ctx.insert(target)
         }
@@ -190,7 +192,7 @@ struct ProductEditor: View {
         target.micros = kind == .supplement ? micros.filter { $0.value > 0 } : [:]
         target.startDate = start.startOfDay
         func amount(_ s: String) -> Double? { Fmt.number(s).flatMap { $0 >= 0 && $0 < 100_000 ? $0 : nil } }
-        if kind == .supplement {
+        if kind == .supplement || kind == .medication {
             // Bestand festschreiben, bevor sich die Menge pro Einnahme ändert.
             let old = target.stock(checks)
             let newDose = amount(dose).flatMap { $0 > 0 ? $0 : nil }

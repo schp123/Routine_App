@@ -92,8 +92,13 @@ final class VitalsStore: ObservableObject {
 
     /// Statistiken je Tag. Apple Health rechnet Doppelzählungen von iPhone und Armband dabei selbst heraus.
     private func collect(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, _ opt: HKStatisticsOptions, _ path: WritableKeyPath<DayVitals, Double?>, _ from: Date, _ out: inout [String: DayVitals]) async {
+        var scope = HKQuery.predicateForSamples(withStart: from, end: nil)
+        if id == .activeEnergyBurned {
+            // Selbst eingetragene Trainings nicht zurücklesen, sie werden in der App dazugerechnet.
+            scope = NSCompoundPredicate(andPredicateWithSubpredicates: [scope, NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(from: HKSource.default()))])
+        }
         let q = HKStatisticsCollectionQueryDescriptor(
-            predicate: .quantitySample(type: HKQuantityType(id), predicate: HKQuery.predicateForSamples(withStart: from, end: nil)),
+            predicate: .quantitySample(type: HKQuantityType(id), predicate: scope),
             options: opt, anchorDate: from, intervalComponents: DateComponents(day: 1))
         guard let r = try? await q.result(for: store) else {
             // Bei einem Lesefehler bleiben die bisherigen Werte stehen.

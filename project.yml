@@ -35,10 +35,11 @@ targets:
           - HankenGrotesk_400Regular.ttf
           - HankenGrotesk_500Medium.ttf
           - HankenGrotesk_600SemiBold.ttf
-        NSCameraUsageDescription: Für Fotos von Produkten, Mahlzeiten, Trainingsgeräten und Körper.
+        NSCameraUsageDescription: Für Fotos von Produkten, Mahlzeiten, Laborbefunden, Trainingsgeräten und Körper.
         NSMicrophoneUsageDescription: Damit du deine Mahlzeiten einsprechen kannst.
         NSHealthShareUsageDescription: Liest Gewicht, Körperfett, Schritte, Energieverbrauch, Schlaf, Puls, HRV, Atmung und Sauerstoff für deine Übersicht und den Coach.
-        NSHealthUpdateUsageDescription: Routine schreibt nichts in Apple Health, die App liest nur.
+        NSHealthUpdateUsageDescription: Trägt deine Krafttrainings mit Dauer und geschätzten Kalorien ein, wenn du das einschaltest.
+        NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
         KeychainPrefix: $(TEAM_PREFIX)
     entitlements:

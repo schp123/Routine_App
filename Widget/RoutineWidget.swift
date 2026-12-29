@@ -29,6 +29,10 @@ private struct Root: View {
 }
 
 @main
+struct RoutineWidgets: WidgetBundle {
+    var body: some Widget { RoutineWidget(); RestLive() }
+}
+
 struct RoutineWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "routine", provider: Provider()) { Root(entry: $0) }

@@ -17,13 +17,14 @@ struct Hint: Identifiable {
 
 @MainActor
 struct CoachData {
-    let meals: [Meal], items: [Item], checks: [Check], workouts: [Workout], weights: [Weight], feels: [Feel], exercises: [Exercise], plans: [Plan]
+    let meals: [Meal], items: [Item], checks: [Check], workouts: [Workout], weights: [Weight], feels: [Feel], exercises: [Exercise], plans: [Plan], labs: [LabValue]
     let vitals: VitalsStore
     let profile = Profile.current
 
     init(_ ctx: ModelContext) {
         func all<M: PersistentModel>(_ t: M.Type) -> [M] { (try? ctx.fetch(FetchDescriptor<M>())) ?? [] }
         meals = all(Meal.self); items = all(Item.self); checks = all(Check.self); workouts = all(Workout.self).filter { $0.end != nil }.sorted { $0.start > $1.start }
+        labs = all(LabValue.self).sorted { $0.date > $1.date }
         weights = all(Weight.self).sorted { $0.date > $1.date }; feels = all(Feel.self).sorted { $0.date > $1.date }
         exercises = all(Exercise.self); plans = all(Plan.self)
         vitals = .shared
@@ -106,7 +107,15 @@ struct CoachData {
         if !foods.isEmpty { l.append("Oft gegessen: " + foods.joined(separator: ", ")) }
         let sup = items.filter { $0.endDate == nil && $0.kind == .supplement }.map { i in "\(i.name) \(i.detail)" + (i.micros.isEmpty ? "" : " (" + i.micros.compactMap { k, v in Nutrient.byID[k].map { "\($0.name) \($0.text(v))" } }.joined(separator: ", ") + ")") }
         if !sup.isEmpty { l.append("NEMs: " + sup.joined(separator: "; ")) }
-        let notes = SupplementCheck.run(items).filter { $0.level != .info }.prefix(5).map(\.title)
+        // Blutwerte und Medikamente nur mit eigener Zustimmung
+        let share = UserDefaults.standard.bool(forKey: "coachLabs")
+        if share {
+            let newest = Dictionary(grouping: labs, by: \.marker).values.compactMap(\.first).compactMap { v in v.info.map { "\($0.name) \($0.text(v.value)) (\(v.state.title), \(Fmt.short(v.date)))" } }.sorted()
+            if !newest.isEmpty { l.append("Blutwerte: " + newest.joined(separator: "; ")) }
+            let meds = DrugCheck.active(items).map { "\($0.name) \($0.detail)" }
+            if !meds.isEmpty { l.append("Medikamente (nie Dosis oder Absetzen empfehlen): " + meds.joined(separator: "; ")) }
+        }
+        let notes = SupplementCheck.run(items.filter { share || $0.kind != .medication }, labs: share ? labs : []).filter { $0.level != .info }.prefix(5).map(\.title)
         if !notes.isEmpty { l.append("NEM-Check: " + notes.joined(separator: "; ")) }
         if let g = WeekGoal.current, g.week == Date().monday.dayKey { l.append("Wochenziel: \(g.title)") }
         var tr: [String] = []
@@ -144,7 +153,8 @@ struct CoachData {
 
     /// Verbrauch eines Tages, bei heute bis jetzt.
     func burn(_ day: Date, now: Date = .now) -> Burn? {
-        Burn.of(vitals[day], bmr: bmr(day), kg: weights.first?.kg,
+        let sport = workouts.filter { Calendar.app.isDate($0.start, inSameDayAs: day) }.compactMap { w in w.kcalExtra ?? w.kcal ?? weights.first.map { WorkoutHealth.kcal(minutes: w.minutes, kg: $0.kg) } }.reduce(0, +)
+        return Burn.of(vitals[day], bmr: bmr(day), kg: weights.first?.kg, training: sport,
                 part: Calendar.app.isDate(day, inSameDayAs: now) ? now.timeIntervalSince(day.startOfDay) / 86400 : 1)
     }
 
@@ -157,17 +167,19 @@ struct Burn {
     var basalMeasured: Bool
     var active: Double
     var move: Move
-    var total: Double { basal + active }
+    /// Krafttraining, soweit es nicht schon gemessen wurde
+    var training = 0.0
+    var total: Double { basal + active + training }
 
-    static func of(_ v: DayVitals, bmr: Double?, kg: Double?, part: Double) -> Burn? {
+    static func of(_ v: DayVitals, bmr: Double?, kg: Double?, training: Double = 0, part: Double) -> Burn? {
         // Ohne Uhr enthält Apple Health oft nur Bruchstücke. Weicht der Wert stark ab, gilt die Berechnung.
         let expected = bmr.map { $0 * part }
         let trusted = v.basal.flatMap { b in expected.map { b > $0 * 0.75 && b < $0 * 1.35 } ?? true ? b : nil }
         guard let basal = trusted ?? expected else { return nil }
-        if let a = v.active { return Burn(basal: basal, basalMeasured: trusted != nil, active: a, move: .measured) }
+        if let a = v.active { return Burn(basal: basal, basalMeasured: trusted != nil, active: a, move: .measured, training: training) }
         // Gehen kostet rund 0,5 kcal je kg und km zusätzlich, bei etwa 0,75 m pro Schritt.
-        if let s = v.steps, let kg { return Burn(basal: basal, basalMeasured: trusted != nil, active: s * 0.75 / 1000 * 0.5 * kg, move: .fromSteps) }
-        return Burn(basal: basal, basalMeasured: trusted != nil, active: 0, move: .none)
+        if let s = v.steps, let kg { return Burn(basal: basal, basalMeasured: trusted != nil, active: s * 0.75 / 1000 * 0.5 * kg, move: .fromSteps, training: training) }
+        return Burn(basal: basal, basalMeasured: trusted != nil, active: 0, move: .none, training: training)
     }
 
     /// Läuft nur im Simulator-Test.
@@ -178,7 +190,7 @@ struct Burn {
         let steps = of(day { $0.steps = 10000 }, bmr: b, kg: 80, part: 1)
         let bits = of(day { $0.basal = 40; $0.active = 300 }, bmr: b, kg: 80, part: 1)
         let watch = of(day { $0.basal = 1850; $0.active = 300 }, bmr: b, kg: 80, part: 1)
-        let ok = b == 1780 && none?.total == 890 && steps?.total == 2080 && bits?.total == 2080 && watch?.total == 2150 && of(DayVitals(), bmr: nil, kg: nil, part: 1) == nil
+        let ok = b == 1780 && none?.total == 890 && steps?.total == 2080 && bits?.total == 2080 && watch?.total == 2150 && of(day { $0.steps = 10000 }, bmr: b, kg: 80, training: 210, part: 1)?.total == 2290 && WorkoutHealth.kcal(minutes: 60, kg: 80) == 210 && of(DayVitals(), bmr: nil, kg: nil, part: 1) == nil
         print("SELBSTTEST Grundumsatz: \(ok ? "ok" : "FEHLER")")
     }
 }

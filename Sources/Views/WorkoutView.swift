@@ -37,7 +37,10 @@ struct WorkoutView: View {
         .background { AmbientPage() }
         .foregroundStyle(T.ink).tint(T.ink).font(T.font(16))
         .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { focus = nil } } }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            if ProcessInfo.processInfo.arguments.contains("-pause") { session.startRest(120) }
+        }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .sensoryFeedback(.success, trigger: session.entries.flatMap(\.sets).filter(\.done).count)
         .sheet(isPresented: $picking) {

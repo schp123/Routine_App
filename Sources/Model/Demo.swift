@@ -48,6 +48,11 @@ enum Demo {
             m.foods = f
         }
         let args = ProcessInfo.processInfo.arguments
+        for (back, id, v, l, h) in [(210, "vitd", 38.0, 50.0, 125.0), (100, "vitd", 47, 50, 125), (8, "vitd", 82, 50, 125), (210, "ferritin", 64, 30, 400), (8, "ferritin", 22, 30, 400), (8, "b12", 410, 197, 771), (8, "tsh", 1.9, 0.27, 4.2)] {
+            ctx.insert(LabValue(date: Date().adding(days: -back), marker: id, value: v, low: l, high: h))
+        }
+        d3.startDate = Date().adding(days: -150)
+        ctx.insert({ let i = Item(name: "L-Thyroxin 75", detail: "1 Tablette", kind: .medication, slots: [.morning], start: Date().adding(days: -60), order: 0); i.symbol = .init(shape: .sachet, mark: "LT", cap: "#C9C9C5"); return i }())
         d3.packSize = 90; d3.stockLeft = 5; d3.stockDate = .now
         ctx.insert({ let i = Item(name: "Eisen", detail: "1 Tablette", kind: .supplement, slots: [.morning], start: Date().adding(days: -60), order: 1); i.symbol = .init(shape: .bottle, mark: "Fe", cap: "#7A2E22"); i.micros = ["fe": 14]; return i }())
         for i in 1...50 {
@@ -63,7 +68,7 @@ enum Demo {
         }
         if args.contains("-woche") { WeekGoal.current = WeekGoal(kind: .steps, days: 5, limit: 8000, week: Date().monday.dayKey) }
         training(ctx)
-        if args.contains("-selbsttest") { MicroAI.selfTest(); Burn.selfTest() }
+        if args.contains("-selbsttest") { MicroAI.selfTest(); Burn.selfTest(); LabParser.selfTest(); DrugCheck.selfTest(); LabReader.selfTest() }
         if args.contains("-foto") { lunch.photoFile = try? PhotoStore.save(plate()) }
         if args.contains("-fertig") {
             let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? []

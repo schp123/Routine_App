@@ -35,8 +35,8 @@ jobs:
       - name: Vorversion bauen
         if: github.ref_name != 'main'
         run: |
-          git fetch -q --depth 1 origin tag build-21
-          git worktree add ../alt build-21
+          git fetch -q --depth 1 origin tag build-23
+          git worktree add ../alt build-23
           cd ../alt && bash tools/xcodegen.sh
           xcodebuild -project Routine.xcodeproj -scheme Routine -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
@@ -65,11 +65,19 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/$NAME.png"
             if ! xcrun simctl spawn "$UDID" launchctl list | grep -q de.egler.routine; then echo "CRASH bei $NAME" | tee -a shots/crashes.txt; fi
           }
-          xcrun simctl install "$UDID" "$APP"
           NAME=00-warm shot -tab today
-          NAME=01-ohne-angaben shot -tab body -mitte
-          NAME=02-energie shot -demo -selbsttest -tab body -mitte -licht day
-          NAME=03-unten shot -demo -tab body -unten -licht day
+          NAME=00-vor-update shot -tab today
+          xcrun simctl install "$UDID" "$APP"
+          NAME=01-nach-update shot -tab today
+          NAME=02-test shot -demo -selbsttest -tab body -labor -licht day
+          NAME=03-marker shot -demo -tab body -labor -marker -licht day
+          NAME=04-befund shot -demo -tab body -labor -befund -licht day
+          NAME=05-nem shot -demo -tab today -nem -licht day
+          NAME=06-widget shot -demo -widget
+          NAME=07-pause shot -demo -tab training -workout -pause -licht day
+          xcrun simctl launch "$UDID" com.apple.Preferences; sleep 8; xcrun simctl io "$UDID" screenshot shots/08-insel.png
+          NAME=09-einstellungen shot -demo -settings -mitte -licht day
+          NAME=10-koerper shot -demo -tab body -unten -licht day
           find ~/Library/Logs/DiagnosticReports -name "*.ips" -newer "$APP" -exec cp {} shots/ \; 2>/dev/null || true
           ls -la shots
 

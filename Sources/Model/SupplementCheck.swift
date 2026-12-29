@@ -46,7 +46,11 @@ struct Substance: Identifiable {
         .init(id: "melatonin", name: "Melatonin", words: ["melatonin"]),
         .init(id: "johanniskraut", name: "Johanniskraut", words: ["johanniskraut", "hypericum"]),
         .init(id: "ashwagandha", name: "Ashwagandha", words: ["ashwagandha", "withania"]),
-        .init(id: "curcumin", name: "Curcumin", words: ["curcum", "kurkuma", "piperin"])]
+        .init(id: "curcumin", name: "Curcumin", words: ["curcum", "kurkuma", "piperin"]),
+        .init(id: "ka", name: "Kalium", words: ["kalium", "potassium"], from: 200),
+        .init(id: "htp", name: "5-HTP oder Tryptophan", words: ["5-htp", "tryptophan", "griffonia"]),
+        .init(id: "redrice", name: "Roter Reis", words: ["roter reis", "rotschimmelreis", "red yeast", "monacolin"]),
+        .init(id: "ginkgo", name: "Ginkgo", words: ["ginkgo"])]
     static let byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
 
     /// Am Namen erkannt oder laut Etikett in nennenswerter Menge enthalten.
@@ -76,7 +80,10 @@ enum SupplementCheck {
 
     static func active(_ items: [Item]) -> [Item] { items.filter { $0.kind == .supplement && $0.endDate == nil } }
 
-    static func run(_ all: [Item], profile: Profile = .current) -> [Notice] {
+    /// Alles, was einen Vorrat hat
+    static func stocked(_ items: [Item]) -> [Item] { items.filter { ($0.kind == .supplement || $0.kind == .medication) && $0.endDate == nil } }
+
+    static func run(_ all: [Item], labs: [LabValue] = [], profile: Profile = .current) -> [Notice] {
         let items = active(all)
         var out: [Notice] = []
         func add(_ id: String, _ l: Notice.Level, _ title: String, _ text: String) { out.append(Notice(id: id, level: l, title: title, text: text)) }
@@ -130,6 +137,16 @@ enum SupplementCheck {
         if !fatty.isEmpty { add("with-food", .info, "Zum Essen nehmen", "\(list(fatty)): fettlösliche Stoffe werden mit einer Mahlzeit besser aufgenommen.") }
         let blind = items.filter { $0.micros.isEmpty && !$0.name.lowercased().contains("kreatin") }
         if !blind.isEmpty { add("blind-" + blind.map(\.id).sorted().joined(), .info, "Etikett fehlt noch", "Für \(blind.map(\.name).joined(separator: ", ")) kenne ich keine Mengen. Öffne das Produkt und fotografiere die Nährwerttabelle.") }
+
+        out += DrugCheck.run(all)
+        // Hoher Blutwert und gleichzeitig ein NEM mit demselben Stoff
+        for (id, l) in Dictionary(grouping: labs, by: \.marker) {
+            guard !["tg", "homocystein", "tsat"].contains(id), let v = l.max(by: { $0.date < $1.date }), v.state == .high, let m = v.info, let s = m.substance.flatMap({ Substance.byID[$0] }) else { continue }
+            let with = items.filter { s.isIn($0) }
+            if !with.isEmpty { add("lab-high-\(id)", .alert, "\(m.name) ist erhöht", "Zuletzt \(m.text(v.value)), und du nimmst \(list(with)). Lass vor der weiteren Einnahme abklären, ob du das brauchst.") }
+        }
+        // Allgemeine Hinweise entfallen, wenn alle Medikamente bekannt sind und einzeln geprüft wurden.
+        if !DrugCheck.active(all).isEmpty, !DrugCheck.hasUnknown(all) { out.removeAll { ["med-minerals", "med-k", "med-curcumin"].contains($0.id) } }
 
         var seen = Set<String>()
         return out.filter { seen.insert($0.id).inserted }.sorted { $0.level.rawValue > $1.level.rawValue }

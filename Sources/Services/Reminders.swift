@@ -44,7 +44,7 @@ enum Reminders {
     /// Produkte, bei denen in den nächsten Wochen Bescheid gegeben wird. Einmal pro Packung.
     private static func low(_ ctx: ModelContext) -> [(Item, Int)] {
         let items = (try? ctx.fetch(FetchDescriptor<Item>())) ?? [], checks = (try? ctx.fetch(FetchDescriptor<Check>())) ?? []
-        return SupplementCheck.active(items).compactMap { i in
+        return SupplementCheck.stocked(items).compactMap { i in
             guard let d = i.daysLeft(checks), d <= 35, let since = i.stockDate else { return nil }
             // Schon gemeldet, wenn die 7-Tage-Marke vor mehr als einem Tag erreicht war.
             let key = "stockTold-\(i.id)", told = UserDefaults.standard.object(forKey: key) as? Date
@@ -70,8 +70,9 @@ enum Reminders {
         let checks = (try? ctx.fetch(FetchDescriptor<Check>())) ?? []
         for (i, d) in low(ctx) {
             let n = UNMutableNotificationContent()
-            n.title = "\(i.name) geht zur Neige"
+            n.title = "\(i.publicName) geht zur Neige"
             n.body = d <= 7 ? "Reicht noch etwa \(max(d, 0)) Tage." : "Reicht noch etwa eine Woche."
+            if i.kind == .medication { n.body += " Denk an ein neues Rezept." }
             n.sound = .default
             let day = Date().adding(days: max(0, d - 7))
             guard var when = Calendar.app.date(bySettingHour: 10, minute: 7, second: 0, of: day) else { continue }
@@ -87,7 +88,7 @@ enum Reminders {
             let day = Date().adding(days: offset)
             let open = RoutineLogic.due(items, on: day).filter { !RoutineLogic.isDone($0, day: day, checks: checks) }
             for slot in Slot.allCases {
-                let names = open.filter { $0.slot == slot }.map(\.item.name)
+                let names = open.filter { $0.slot == slot }.map(\.item.publicName)
                 guard !names.isEmpty else { continue }
                 var c = Calendar.app.dateComponents([.year, .month, .day], from: day)
                 let m = minutes(slot)
@@ -102,4 +103,10 @@ enum Reminders {
             }
         }
     }
+}
+
+/// Medikamente stehen auf dem Sperrbildschirm nur mit Namen, wenn der Nutzer das will.
+extension Item {
+    var masked: Bool { kind == .medication && !UserDefaults.standard.bool(forKey: "medsVisible") }
+    var publicName: String { masked ? "Medikament" : name }
 }

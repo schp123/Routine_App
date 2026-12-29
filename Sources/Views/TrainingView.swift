@@ -180,13 +180,15 @@ struct WorkoutDetail: View {
     @Query private var workouts: [Workout]
     @Query private var exercises: [Exercise]
     @State private var confirm = false
+    @State private var healthNote: String?
+    @AppStorage("workoutsToHealth") private var toHealth = false
 
     var body: some View {
         let records = TrainingStats.records(for: workout, earlier: workouts, exercises: exercises)
         SheetFrame(title: workout.title) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(Fmt.day(workout.start)), \(Fmt.time(workout.start))").foregroundStyle(T.muted)
-                Text("\(workout.minutes) Min., \(workout.doneSets) Sätze, \(Fmt.int(workout.volume)) kg bewegt")
+                Text("\(workout.minutes) Min., \(workout.doneSets) Sätze, \(Fmt.int(workout.volume)) kg bewegt" + (workout.kcal.map { ", etwa \(Fmt.int($0)) kcal" } ?? ""))
                 if !workout.note.isEmpty { Text(workout.note).foregroundStyle(T.muted) }
             }
             .font(T.font(14))
@@ -209,10 +211,14 @@ struct WorkoutDetail: View {
                     }
                 }
             }
+            if !toHealth {
+                Button("Trainings an Apple Health geben") { Task { healthNote = await WorkoutHealth.shared.enable(ctx) } }.buttonStyle(OutlineButton())
+                if let healthNote { ErrorNote(text: healthNote) }
+            } else if workout.healthDone { Label("In Apple Health eingetragen", systemImage: "checkmark").font(T.font(14)).foregroundStyle(T.muted) }
             Button("Training löschen", role: .destructive) { confirm = true }.font(T.font(14)).foregroundStyle(T.danger).frame(minHeight: 48)
         }
         .confirmationDialog("Training löschen?", isPresented: $confirm, titleVisibility: .visible) {
-            Button("Löschen", role: .destructive) { dismiss(); ctx.delete(workout); try? ctx.save() }
+            Button("Löschen", role: .destructive) { let id = workout.id; dismiss(); ctx.delete(workout); try? ctx.save(); Task { await WorkoutHealth.shared.remove(id) } }
         }
     }
 }
