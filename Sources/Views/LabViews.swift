@@ -158,9 +158,9 @@ struct LabDetail: View {
 
     private func spanText(_ s: Marker.Span) -> String {
         switch (s.low, s.high) {
-        case let (l?, h?): "Bereich \(marker.number(l)) bis \(marker.text(h))"
-        case let (l?, nil): "Bereich ab \(marker.text(l))"
-        case let (nil, h?): "Bereich bis \(marker.text(h))"
+        case let (l?, h?): "Referenz \(marker.number(l)) bis \(marker.text(h))"
+        case let (l?, nil): "Referenz ab \(marker.text(l))"
+        case let (nil, h?): "Referenz bis \(marker.text(h))"
         default: "kein Bereich bekannt"
         }
     }
